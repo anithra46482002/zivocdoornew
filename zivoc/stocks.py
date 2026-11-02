@@ -156,15 +156,17 @@ def context(args):
     for row in rows:
         row['image_url'] = erp.product_image_url(row['image'])
     return {
-        'stock_view': view, 'stock_rows': rows, 'stock_total': total, 'stock_page': page_no, 'stock_pages': pages, 'stock_offset': offset,
+        'stock_view': view, 'stock_product_count': int(db.one('SELECT COUNT(*) n FROM stock_products')['n']), 'stock_rows': rows, 'stock_total': total, 'stock_page': page_no, 'stock_pages': pages, 'stock_offset': offset,
         'stock_filters': keep, 'stock_query': urlencode(keep), 'stock_error': sync_error, 'stock_groups': GROUPS,
         'stock_categories': db.rows('SELECT c.*,(SELECT COUNT(*) FROM stock_products x WHERE x.category_id=c.id) n FROM stock_categories c ORDER BY c.name'),
         'stock_item_groups': [r['item_group'] for r in db.rows("SELECT DISTINCT item_group FROM stock_products WHERE item_group<>'' ORDER BY item_group")],
     }
 
 
-def _price(key):
+def _price(key, optional=False):
     text = val(key, 20)
+    if optional and text == '':
+        return None
     if not PRICE_RE.match(text):
         raise AppError('Prices must be nonnegative with up to 2 decimal places.')
     return text
@@ -226,8 +228,8 @@ def _category_delete(u):
 
 def _save(u):
     product_id = to_int(val('id')) or 0
-    standard = _price('standard_price')
-    retail = _price('retail_price')
+    standard = _price('standard_price', True)
+    retail = _price('retail_price', True)
     category = None
     raw_category = val('category_id')
     if raw_category != '':

@@ -20,7 +20,7 @@
    label.hidden=existing;
    label.querySelectorAll('input').forEach(input=>{input.disabled=existing;});
   });
-  title.textContent=existing?'Edit product':'New product';
+  title.textContent=existing?'Edit product':'New product';const codeRow=dialog.querySelector('.st-show');codeRow.hidden=!existing;document.getElementById('st-code-view').value=existing?(button.dataset.code||''):'';
   currentImage='';
   if(existing){
    const group=form.elements.item_group;
@@ -47,3 +47,5 @@ document.querySelectorAll('[data-st-confirm]').forEach(button=>{
  const form=button.closest('form');
  if(form)form.addEventListener('submit',event=>{if(!confirm(button.dataset.stConfirm))event.preventDefault();});
 });
+
+document.querySelectorAll('[data-st-auto]').forEach(select=>select.addEventListener('change',()=>{if(select.form)select.form.submit();}));
