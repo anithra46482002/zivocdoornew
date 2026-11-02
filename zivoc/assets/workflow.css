@@ -49,3 +49,4 @@
 
 .qt-dashboard{margin:0 0 28px}
 .qt-dashboard+.overview-grid{margin-top:0}
+.wf-document:has(.os-sheet){background:#fff}.os-sheet{background:transparent}.os-watermark{position:fixed;top:50%;left:50%;width:min(150mm,80vw);height:auto;transform:translate(-50%,-50%);opacity:.5;z-index:-1;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}

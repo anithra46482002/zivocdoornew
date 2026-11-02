@@ -1,1 +1,1 @@
-try{if(localStorage.getItem("zv-sidebar")==="1")document.documentElement.classList.add("sb-collapsed")}catch(e){}
+try{if(new URLSearchParams(location.search).get("page")==="stocks"||localStorage.getItem("zv-sidebar")==="1")document.documentElement.classList.add("sb-collapsed")}catch(e){}

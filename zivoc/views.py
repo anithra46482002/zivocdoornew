@@ -18,6 +18,7 @@ from .helpers import STAGES, cm_text, cm_unit, dim_unit, csrf_token, next_stage,
 from .hr import hr_advance_total, hr_attendance, hr_employee, hr_month, hr_workdays
 from .leads import lead_form_values, lead_listing, party_people, phone_owner
 from .avatars import refresh as avatar_refresh
+from .stocks import context as stock_context
 from .team import sync_team
 
 from .quotations import qt_edit_data, qt_failed_form, qt_listing, qt_quote_rows
@@ -25,7 +26,7 @@ from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf
                        wf_ready, wf_survey)
 
 ALLOWED_PAGES = ('home', 'leads', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
-                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs')
+                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
@@ -634,6 +635,8 @@ def build_context(u, page):
         ctx.update(ctx_quote_templates(u))
     elif page == 'deletion_logs':
         ctx.update(log_listing(request.args))
+    elif page == 'stocks':
+        ctx.update(stock_context(request.args))
     elif page == 'door_handles':
         ctx.update({'brands': dh_brands() if u['role'] == 'admin' else []})
     elif page in ('attendance', 'salary', 'calendar'):
@@ -658,7 +661,7 @@ def index():
         u = user()
     if page not in ALLOWED_PAGES:
         page = 'home'
-    if page in ('team', 'commission_schemes', 'deletion_logs') and (not u or u['role'] != 'admin'):
+    if page in ('team', 'commission_schemes', 'deletion_logs', 'stocks') and (not u or u['role'] != 'admin'):
         page = 'home'
     notices = []
     for key in ('flash', 'error'):

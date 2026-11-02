@@ -196,6 +196,17 @@ def notify_ensure():
         db.q('UPDATE users SET reminders_seen_at=NOW()')
 
 
+def stock_ensure():
+    db.q('CREATE TABLE IF NOT EXISTS stock_categories (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(150) NOT NULL UNIQUE)')
+    db.q(
+        'CREATE TABLE IF NOT EXISTS stock_products (id INT AUTO_INCREMENT PRIMARY KEY, erp_name VARCHAR(190) NOT NULL UNIQUE, '
+        'item_code VARCHAR(190) NOT NULL, item_name VARCHAR(190) NOT NULL, item_group VARCHAR(140) NOT NULL DEFAULT \'\', '
+        'stock_uom VARCHAR(50) NOT NULL DEFAULT \'\', image VARCHAR(500) NULL, standard_price DECIMAL(15,2) NULL, '
+        'retail_price DECIMAL(15,2) NULL, category_id INT NULL, synced_at DATETIME NULL, '
+        'KEY stock_products_category (category_id), KEY stock_products_name (item_name), KEY stock_products_code (item_code))'
+    )
+
+
 def ensure_all():
 
     if _ready['done']:
@@ -217,5 +228,6 @@ def ensure_all():
         survey_view_ensure()
         deletion_ensure()
         notify_ensure()
+        stock_ensure()
 
         _ready['done'] = True

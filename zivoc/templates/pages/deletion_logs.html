@@ -1,9 +1,64 @@
-<div class="page-heading"><div><h1>Deletion logs</h1></div></div>
+<div class="page-heading">
+    <div>
+        <h1>Deletion logs</h1>
+    </div>
+</div>
 {% if u["role"] != "admin" %}<p class="notice">Admin access required.</p>
 {% else %}
 <section class="card ol-card">
-<form method="get" class="ol-tools"><input type="hidden" name="page" value="deletion_logs"><div class="ol-group"><span>Type</span><select name="type"><option value="">All</option>{% for t, n in [("lead", "Lead"), ("order", "Order"), ("quotation", "Quotation")] %}<option value="{{ t }}" {{ "selected" if d_type == t else "" }}>{{ n }}</option>{% endfor %}</select></div><div class="ol-group"><span>Search</span><input type="search" name="search" value="{{ d_search }}" placeholder="Search record, customer or admin"></div><div class="ol-group"><span>Show</span><select name="limit">{% for n in ["100", "250", "500", "1000"] %}<option {{ "selected" if d_limit == n else "" }}>{{ n }}</option>{% endfor %}</select></div><button>Apply</button><a class="ol-btn ol-warn" href="?page=deletion_logs">Refresh</a></form>
-<div class="table-scroll"><table class="ol-table"><thead><tr><th>Sl No</th><th>Deleted at</th><th>Type</th><th>Record</th><th>Party</th><th>Deleted by</th><th>Removed with it</th><th>Details</th></tr></thead>
-<tbody>{% for g in logs %}<tr class="ol-main"><td>{{ d_offset + loop.index }}</td><td>{{ php_date("d-m-Y h:i A", g["created_at"]) if g["created_at"] else "" }}</td><td>{{ g["entity_type"]|capitalize }}</td><td class="ol-left"><strong>{{ g["label"] }}</strong></td><td class="ol-left">{{ g["customer"] }}</td><td class="ol-left">{{ g["deleted_by_name"] }}</td><td class="ol-left">{% for table, n in g["counts"].items() %}{{ table }}: {{ n }}{{ ", " if not loop.last else "" }}{% endfor %}</td><td class="ol-left"><details><summary>View</summary><pre>{{ g["data"] }}</pre></details></td></tr>{% else %}<tr><td colspan="8">{{ empty_state("No deletions recorded yet.") }}</td></tr>{% endfor %}</tbody></table></div>
-<div class="ol-pager"><p>Showing {{ (d_offset + 1) if d_count else 0 }}-{{ d_offset + logs|length }} of {{ d_count }} | Total Pages : {{ d_pages }}</p><span>{% if d_page > 1 %}<a href="?page=deletion_logs&type={{ d_type }}&search={{ d_search|urlencode }}&limit={{ d_limit }}&p={{ d_page - 1 }}">← Prev</a>{% endif %}<b>{{ d_page }}</b>{% if d_page < d_pages %}<a href="?page=deletion_logs&type={{ d_type }}&search={{ d_search|urlencode }}&limit={{ d_limit }}&p={{ d_page + 1 }}">Next →</a>{% endif %}</span></div></section>
+    <form method="get" class="ol-tools"><input type="hidden" name="page" value="deletion_logs">
+        <div class="ol-group"><span>Type</span><select name="type">
+                <option value="">All</option>{% for t, n in [("lead", "Lead"), ("order", "Order"), ("quotation",
+                "Quotation")] %}<option value="{{ t }}" {{ "selected" if d_type==t else "" }}>{{ n }}</option>{% endfor
+                %}
+            </select></div>
+        <div class="ol-group"><span>Search</span><input type="search" name="search" value="{{ d_search }}"
+                placeholder="Search record, customer or admin"></div>
+        <div class="ol-group"><span>Show</span><select name="limit">{% for n in ["100", "250", "500", "1000"] %}<option
+                    {{ "selected" if d_limit==n else "" }}>{{ n }}</option>{% endfor %}</select></div>
+        <button>Apply</button><a class="ol-btn ol-warn" href="?page=deletion_logs">Refresh</a>
+    </form>
+    <div class="table-scroll">
+        <table class="ol-table">
+            <thead>
+                <tr>
+                    <th>Sl No</th>
+                    <th>Deleted at</th>
+                    <th>Type</th>
+                    <th>Record</th>
+                    <th>Party</th>
+                    <th>Deleted by</th>
+                    <th>Removed with it</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>{% for g in logs %}<tr class="ol-main">
+                    <td>{{ d_offset + loop.index }}</td>
+                    <td>{{ php_date("d-m-Y h:i A", g["created_at"]) if g["created_at"] else "" }}</td>
+                    <td>{{ g["entity_type"]|capitalize }}</td>
+                    <td class="ol-left"><strong>{{ g["label"] }}</strong></td>
+                    <td class="ol-left">{{ g["customer"] }}</td>
+                    <td class="ol-left">{{ g["deleted_by_name"] }}</td>
+                    <td class="ol-left">{% for table, n in g["counts"].items() %}{{ table }}: {{ n }}{{ ", " if not
+                        loop.last else "" }}{% endfor %}</td>
+                    <td class="ol-left">
+                        <details>
+                            <summary>View</summary>
+                            <pre>{{ g["data"] }}</pre>
+                        </details>
+                    </td>
+                </tr>{% else %}<tr>
+                    <td colspan="8">{{ empty_state("No deletions recorded yet.") }}</td>
+                </tr>{% endfor %}</tbody>
+        </table>
+    </div>
+    <div class="ol-pager">
+        <p>Showing {{ (d_offset + 1) if d_count else 0 }}-{{ d_offset + logs|length }} of {{ d_count }} | Total Pages :
+            {{ d_pages }}</p><span>{% if d_page > 1 %}<a
+                href="?page=deletion_logs&type={{ d_type }}&search={{ d_search|urlencode }}&limit={{ d_limit }}&p={{ d_page - 1 }}">←
+                Prev</a>{% endif %}<b>{{ d_page }}</b>{% if d_page < d_pages %}<a
+                href="?page=deletion_logs&type={{ d_type }}&search={{ d_search|urlencode }}&limit={{ d_limit }}&p={{ d_page + 1 }}">
+                Next →</a>{% endif %}</span>
+    </div>
+</section>
 {% endif %}

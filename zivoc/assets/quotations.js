@@ -28,7 +28,7 @@ if(qtForm&&!qtForm.hasAttribute('data-order')){
  code.addEventListener('change',()=>{
   const option=code.selectedOptions[0];
   itemName.value=option&&option.value?option.dataset.name:'';
-  itemPrice.value=option&&option.value?money(number(option.dataset.price||7500)):'0.00';
+  itemPrice.value=option&&option.value?money(number(option.dataset.price||0)):'0.00';
  });
 
  function buildRow(codeValue,name,qty,price){
@@ -88,7 +88,7 @@ if(qtForm&&!qtForm.hasAttribute('data-order')){
    if(![...inputs].every(input=>input.checkValidity())||(select&&!select.value)){message.textContent='Enter a valid code, quantity and price.';return;}
    if(select){
     const hidden=row.querySelector('[name$="[code]"]'),text=row.querySelector('[data-qt-code-text]'),option=select.selectedOptions[0];
-    if(hidden.value!==select.value){row.querySelector('[name$="[unit_price]"]').value=money(number(option.dataset.price||7500));}
+    if(hidden.value!==select.value){row.querySelector('[name$="[unit_price]"]').value=money(number(option.dataset.price||0));}
     hidden.value=select.value;text.textContent=select.value;text.hidden=false;
     row.querySelector('[data-qt-name-text]').textContent=option.dataset.name;select.remove();
    }

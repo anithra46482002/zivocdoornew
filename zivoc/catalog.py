@@ -1,15 +1,15 @@
 import json
 import re
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import requests
 
 from . import config, db
 from .core import AppError
 
-UNSAFE_PATH_RE = re.compile(r'[\x00-\x20\x7f\\]')
+UNSAFE_PATH_RE = re.compile(r'[\x00-\x1f\x7f\\]')
 SCHEME_RE = re.compile(r'^[a-z][a-z0-9+.-]*:', re.I)
-DEFAULT_PRICE = 7500.0
+DEFAULT_PRICE = 0.0
 
 
 def ensure_price_table():
@@ -28,19 +28,21 @@ def price_overrides():
         return {}
 
 
-def set_price(code, price):
-    ensure_price_table()
-    db.q(
-        'INSERT INTO erp_prices(item_code,price) VALUES (%s,%s) ON DUPLICATE KEY UPDATE price=VALUES(price)',
-        [code, price],
-    )
+def stock_prices():
     try:
-        db.q(
-            'UPDATE products SET price=%s WHERE id=(SELECT product_id FROM erp_products WHERE item_code=%s)',
-            [price, code],
-        )
+        return {row['erp_name']: row for row in db.rows('SELECT erp_name,standard_price,retail_price,image FROM stock_products')}
     except Exception:
-        pass
+        return {}
+
+
+def current_role():
+    from .helpers import user
+    try:
+        account = user()
+    except Exception:
+        return None
+    return account['role'] if account else None
+
 
 
 def product_image_origin():
@@ -64,8 +66,8 @@ def product_image_url(path):
             return ''
         port = ':%d' % parts.port if parts.port else ''
         image_origin = 'https://' + parts.hostname + port
-        return path if origin.lower() == image_origin.lower() else ''
-    return config.PRODUCT_IMAGE_BASE_URL.rstrip('/') + '/' + path.lstrip('/')
+        return quote(path, safe=':/%') if origin.lower() == image_origin.lower() else ''
+    return config.PRODUCT_IMAGE_BASE_URL.rstrip('/') + '/' + quote(path.lstrip('/'), safe='/%')
 
 
 def catalog():
@@ -99,7 +101,9 @@ def catalog():
         raise AppError('Invalid product API response.')
     if not isinstance(data, dict) or not isinstance(data.get('data'), list):
         raise AppError('Invalid product API response.')
-    prices = price_overrides()
+    prices = {}
+    stock = stock_prices()
+    role = current_role()
     items = {}
     for item in data['data']:
         if not isinstance(item, dict) or not isinstance(item.get('name'), str) or item['name'] == '':
@@ -108,14 +112,19 @@ def catalog():
         if group == '':
             continue
         uom = item.get('stock_uom') or ''
+        saved = stock.get(item['name']) or {}
+        standard = float(saved['standard_price']) if saved.get('standard_price') is not None else float(prices.get(item['name'], DEFAULT_PRICE))
+        retail = float(saved['retail_price']) if saved.get('retail_price') is not None else standard
         items[item['name']] = {
             'code': item['name'],
             'name': item.get('item_name') or item['name'],
             'item_group': group,
             'stock_uom': uom,
             'description': group + ' \u00b7 ' + str(uom),
-            'price': prices.get(item['name'], DEFAULT_PRICE),
-            'image': product_image_url(item.get('image')),
+            'standard_price': standard,
+            'retail_price': retail,
+            'price': retail if role in ('freelancer', 'admin') else standard,
+            'image': product_image_url(saved.get('image') or item.get('image')),
         }
     return items
 

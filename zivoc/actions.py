@@ -16,13 +16,14 @@ from .team import sync_team
 from .deletion import deletion_action
 from .doorhandles import dh_action
 from .quotations import qt_action
+from .stocks import FILTER_KEYS, stock_action
 from .uploads import image_info, read_upload
 from .workflow import wf_action, wf_production_gate, wf_survey
 
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 SAVE_FORM_ACTIONS = ('wf_survey', 'wf_quote', 'qt_create', 'qt_update', 'lead', 'lead_update')
 PAGES = ('home', 'leads', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'calendar',
-         'salary', 'checkout', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs')
+         'salary', 'checkout', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks')
 MONTH_RE = re.compile(r'^20[0-9]{2}-(0[1-9]|1[0-2])$')
 
 
@@ -267,20 +268,7 @@ def _attendance(u):
         raise
 
 
-def _product_price(u):
-    if u['role'] != 'admin':
-        raise AppError('Admin access required.')
-    code = required('item_code', 190)
-    raw = val('price')
-    if not is_numeric(raw) or float(raw) < 0 or float(raw) > 99999999:
-        raise AppError('Enter a valid price.')
-    if code not in erp.catalog():
-        raise AppError('Product not found.')
-    erp.set_price(code, round(float(raw), 2))
-
-
 SIMPLE_ACTIONS = {
-    'product_price': _product_price,
     'lead': lead_create,
     'lead_update': lead_update,
     'lead_status': _lead_status,
@@ -331,7 +319,7 @@ def _dispatch(action, u):
         raise AppError('Please sign in.')
     if u['role'] == 'freelancer' and action in ('attendance', 'leave_request', 'workdays'):
         raise AppError('Attendance is not available for freelancers.')
-    if deletion_action(action, u) or qt_action(action, u) or dh_action(action, u) or wf_action(action, u) or hr_action(action, u):
+    if deletion_action(action, u) or qt_action(action, u) or dh_action(action, u) or stock_action(action, u) or wf_action(action, u) or hr_action(action, u):
         session['flash'] = 'Saved successfully.'
         return
     if action == 'logout':
@@ -415,6 +403,11 @@ def handle_post():
         target += '&from=order' if page == 'survey' else '&view=order'
     if request.args.get('item') and page == 'survey':
         target += '&item=%d' % to_int(request.args.get('item'))
+    if page == 'stocks':
+        from urllib.parse import urlencode
+        keep = {key: request.args[key] for key in ('view', 'p') + FILTER_KEYS if request.args.get(key)}
+        if keep:
+            target += '&' + urlencode(keep)
     return redirect_response(target)
 
 
