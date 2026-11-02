@@ -309,11 +309,12 @@ def _survey_entries(raw, items, strict):
                     raise AppError('The selected lock brand is no longer available.')
             frame_mode = 'noframe' if wf_text(row.get('frame', ''), 10) == 'noframe' else 'frame'
             display_unit = 'in' if wf_text(row.get('unit', ''), 5) == 'in' else 'cm'
+            room = wf_text(row.get('room', ''), 190)
         except AppError:
             if strict:
                 raise
             continue
-        entries.append((item, sides, inner, hinge, brand, frame_mode, display_unit))
+        entries.append((item, sides, inner, hinge, brand, frame_mode, display_unit, room))
     return entries
 
 
@@ -321,13 +322,13 @@ def _survey_store(oid, entries):
     existing = {}
     for row in db.rows('SELECT id,order_item_id FROM wf_measurements WHERE order_id=%s ORDER BY id', [oid]):
         existing.setdefault(int(row['order_item_id']), int(row['id']))
-    for item, sides, inner, hinge, brand, frame_mode, display_unit in entries:
+    for item, sides, inner, hinge, brand, frame_mode, display_unit, room in entries:
         length = sides['top']
         height = sides['left']
         values = {
             'opening_width': length, 'opening_height': height, 'wall_thickness': 0,
             'frame_width': length, 'frame_height': height, 'shutter_width': length, 'shutter_height': height,
-            'direction': hinge, 'opening_type': 'Inward', 'location': 'Survey completed', 'quantity': int(item['quantity']),
+            'direction': hinge, 'opening_type': 'Inward', 'location': room or 'Survey completed', 'quantity': int(item['quantity']),
             'side_top': '%g' % sides['top'], 'side_bottom': '%g' % sides['bottom'],
             'side_left': '%g' % sides['left'], 'side_right': '%g' % sides['right'],
             'inner_detail': inner,

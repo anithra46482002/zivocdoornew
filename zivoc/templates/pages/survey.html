@@ -2,7 +2,7 @@
 {% if error %}<p class="notice error">{{ error }}</p>{% else %}
 <div class="page-heading"><div><h1>Door survey</h1></div></div>
 {{ start_form('wf_survey_submit', 'sv-form') }}<input type="hidden" name="order_id" value="{{ o['id'] }}">
-{% for it in survey_items %}{% set ix = loop.index0 %}{% for fld in ('top', 'bottom', 'left', 'right', 'inner', 'hinge', 'frame', 'unit') %}<input type="hidden" name="survey[{{ it['id'] }}][{{ fld }}]" value="{{ it[fld] }}" data-sv-field="{{ fld }}" data-index="{{ ix }}">{% endfor %}<input type="hidden" name="survey[{{ it['id'] }}][brand_id]" value="{{ it['brand_id'] }}" data-sv-field="brand_id" data-index="{{ ix }}">{% endfor %}
+{% for it in survey_items %}{% set ix = loop.index0 %}{% for fld in ('top', 'bottom', 'left', 'right', 'inner', 'room', 'hinge', 'frame', 'unit') %}<input type="hidden" name="survey[{{ it['id'] }}][{{ fld }}]" value="{{ it[fld] }}" data-sv-field="{{ fld }}" data-index="{{ ix }}">{% endfor %}<input type="hidden" name="survey[{{ it['id'] }}][brand_id]" value="{{ it['brand_id'] }}" data-sv-field="brand_id" data-index="{{ ix }}">{% endfor %}
 <section class="card sv-card" data-sv data-status="{{ survey_status }}" data-start="{{ survey_start }}" data-brands="{{ handle_brands|tojson|forceescape }}">
 <div class="sv-progress">{% for it in survey_items %}<button type="button" class="sv-pill" data-sv-pill="{{ loop.index0 }}" data-name="{{ it['name'] }}" data-qty="{{ it['quantity'] }}" data-brand-name="{{ it['brand'] }}"><span class="sv-pill-no">{{ loop.index }}</span><span class="sv-pill-name">{{ it['name'] }}</span></button>{% endfor %}</div>
 <div class="sv-head"><div><span class="eyebrow" data-sv-count></span><h2 data-sv-name></h2><p class="muted" data-sv-qty></p></div><span class="badge" data-sv-status></span></div>
@@ -27,6 +27,7 @@
 <g class="h-r"><rect x="49" y="228" width="18" height="60" rx="9" fill="#e5e7eb" stroke="#202127" stroke-width="1.2"/><rect x="54" y="252" width="40" height="11" rx="5.5" fill="#cfd3dc" stroke="#202127" stroke-width="1.2"/><circle cx="58" cy="257" r="4" fill="#202127"/></g>
 </svg>
 </div></div>
+<label class="sv-room">Room<input type="text" autocomplete="off" maxlength="190" placeholder="e.g. Master bedroom" data-sv-input="room"></label>
 <div class="sv-hinge"><h3>Hinge Position</h3><div class="sv-hinge-options"><label class="sv-option"><input type="radio" name="sv_hinge" value="Left"><span>Left</span></label><label class="sv-option"><input type="radio" name="sv_hinge" value="Right"><span>Right</span></label></div><p class="muted" data-sv-hint>Left shows three hinges on the left and the handle on the right; Right does the opposite.</p></div>
 <div class="sv-brand"><button type="button" class="sv-secondary" data-sv-brand-open>Lock brand</button><span class="muted" data-sv-brand-label>No brand selected</span></div>
 <p class="notice error" data-sv-error hidden></p>

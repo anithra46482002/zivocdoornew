@@ -318,6 +318,7 @@ def ctx_survey(u, all_access):
                 'top': side(m, 'side_top', 'opening_width'), 'bottom': side(m, 'side_bottom', 'opening_width'),
                 'left': side(m, 'side_left', 'opening_height'), 'right': side(m, 'side_right', 'opening_height'),
                 'inner': (m.get('inner_detail') or '') if m else '',
+                'room': ('' if (m.get('location') or '').startswith('Survey ') else (m.get('location') or '')) if m else '',
                 'hinge': m['direction'] if m else '',
                 'brand_id': int(m['handle_brand_id']) if m and m.get('handle_brand_id') else '',
                 'brand': (m.get('handle_brand') or '') if m else '',
@@ -1012,7 +1013,8 @@ def pwa_sw():
 def register(app):
     from . import ui
     ui.register(app)
-    app.jinja_env.filters.update(cm=cm_text, cmu=cm_unit, dimu=dim_unit)
+    from .estimate import qe_money, rupees_in_words
+    app.jinja_env.filters.update(cm=cm_text, cmu=cm_unit, dimu=dim_unit, qe_money=qe_money, rupees_in_words=rupees_in_words)
     app.jinja_env.globals.update(
         wf_label=wf_label, wf_quote_number=wf_quote_number, wf_quote_status=wf_quote_status, wf_can_edit=wf_can_edit, wf_latest_drawing=wf_latest_drawing,
         positive_value=positive_value, privileged=privileged, WF_MEASURES=WF_MEASURES, STAGES=STAGES, csrf_token=csrf_token, to_int=to_int,

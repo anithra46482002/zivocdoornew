@@ -8,7 +8,7 @@ const field=(i,k)=>form.querySelector('[data-sv-field="'+k+'"][data-index="'+i+'
 const q=s=>root.querySelector(s);
 const sideKeys=['top','bottom','left','right'];
 const inputs={};
-['top','bottom','left','right','inner'].forEach(k=>{inputs[k]=q('[data-sv-input="'+k+'"]');});
+['top','bottom','left','right','inner','room'].forEach(k=>{inputs[k]=q('[data-sv-input="'+k+'"]');});
 const radios=[...root.querySelectorAll('[name="sv_hinge"]')];
 const svg=q('.sv-door'),backBtn=q('[data-sv-back]'),nextBtn=q('[data-sv-next]'),submitBtn=q('[data-sv-submit]');
 const errorBox=q('[data-sv-error]'),countEl=q('[data-sv-count]'),nameEl=q('[data-sv-name]'),qtyEl=q('[data-sv-qty]'),statusEl=q('[data-sv-status]'),hintEl=q('[data-sv-hint]');
@@ -54,13 +54,13 @@ function render(){
  countEl.textContent='ITEM '+(current+1)+' OF '+total;
  nameEl.textContent=pill.dataset.name;
  qtyEl.textContent='Quantity '+pill.dataset.qty+(Number(pill.dataset.qty)>1?' · these measurements apply to every door of this item.':'');
- Object.keys(inputs).forEach(k=>{inputs[k].value=toCm(field(current,k).value,current);});
+ Object.keys(inputs).forEach(k=>{inputs[k].value=k==='room'?field(current,k).value:toCm(field(current,k).value,current);});
  radios.forEach(r=>{r.checked=r.value===field(current,'hinge').value;});
  showError('');
  refresh();
 }
 function go(index){saveProgress();current=index;render();inputs.top.focus({preventScroll:true});window.scrollTo({top:root.getBoundingClientRect().top+window.scrollY-20,behavior:'smooth'});}
-Object.keys(inputs).forEach(k=>inputs[k].addEventListener('input',()=>{field(current,k).value=toMm(inputs[k].value,current);showError('');refresh();}));
+Object.keys(inputs).forEach(k=>inputs[k].addEventListener('input',()=>{field(current,k).value=k==='room'?inputs[k].value:toMm(inputs[k].value,current);showError('');refresh();}));
 radios.forEach(r=>r.addEventListener('change',()=>{if(r.checked){field(current,'hinge').value=r.value;showError('');refresh();}}));
 frameBtns.forEach(b=>b.addEventListener('click',()=>{field(current,'frame').value=b.dataset.svFrame;refresh();}));
 unitBtns.forEach(b=>b.addEventListener('click',()=>{field(current,'unit').value=b.dataset.svUnitBtn;render();}));
