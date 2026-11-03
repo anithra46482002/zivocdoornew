@@ -126,8 +126,11 @@ def qt_action(action, u):
         return _qt_schedule(u)
     if action == 'qt_convert':
         return _qt_convert(u)
+    if action == 'qt_duplicate':
+        return _qt_duplicate(u)
     if action == 'qt_approve':
         return _qt_approve(u)
+
     if action != 'qt_create':
         return False
     session.pop('quote_created_order', None)
@@ -478,4 +481,54 @@ def _qt_approve(u):
     db.q("UPDATE orders SET approval_status='approved',approved_by=%s,approved_at=NOW() WHERE id=%s AND approval_status='awaiting'", [u['id'], oid])
     wf_log(oid, u, order['stage'], 'Order approved by ' + str(u['name']) + '.')
     db.commit()
+    return True
+
+
+def _dup_row(table, row, skip, over):
+    cols = [c for c in row if c not in skip]
+    vals = [over[c] if c in over else row[c] for c in cols]
+    db.q('INSERT INTO %s(%s) VALUES (%s)' % (table, ','.join('`%s`' % c for c in cols), ','.join(['%s'] * len(cols))), vals)
+    return int(db.insert_id())
+
+
+def _qt_duplicate(u):
+    if not wf_can_edit(u):
+        raise AppError('Sales or admin access required.')
+    oid = wf_id('order_id')
+    owner('orders', oid, u)
+    db.begin()
+    order = db.one('SELECT * FROM orders WHERE id=%s FOR UPDATE', [oid])
+    quote = db.one('SELECT * FROM wf_quotations WHERE order_id=%s', [oid])
+    if not order or not quote:
+        raise AppError('Order unavailable.')
+    new_id = _dup_row('orders', order, ('id', 'created_at'), {
+        'external_ref': None, 'stage': 'order', 'advance': 0, 'approval_status': 'awaiting', 'approved_by': None, 'approved_at': None,
+    })
+    items = {}
+    for row in db.rows('SELECT * FROM order_items WHERE order_id=%s ORDER BY id', [oid]):
+        items[int(row['id'])] = _dup_row('order_items', row, ('id',), {'order_id': new_id})
+    survey = db.one('SELECT * FROM wf_surveys WHERE order_id=%s', [oid])
+    if survey:
+        _dup_row('wf_surveys', survey, ('updated_at',), {'order_id': new_id, 'updated_by': u['id']})
+    else:
+        db.q('INSERT INTO wf_surveys(order_id,updated_by) VALUES (%s,%s)', [new_id, u['id']])
+    measures = {}
+    for row in db.rows('SELECT * FROM wf_measurements WHERE order_id=%s ORDER BY id', [oid]):
+        measures[int(row['id'])] = _dup_row('wf_measurements', row, ('id',), {'order_id': new_id, 'order_item_id': items[int(row['order_item_id'])]})
+    drawings = {}
+    for row in db.rows('SELECT * FROM wf_drawings WHERE order_id=%s ORDER BY id', [oid]):
+        drawings[int(row['id'])] = _dup_row('wf_drawings', row, ('id', 'created_at'), {'order_id': new_id, 'measurement_id': measures[int(row['measurement_id'])]})
+    new_quote = _dup_row('wf_quotations', quote, ('id', 'updated_at'), {
+        'order_id': new_id, 'updated_by': u['id'], 'converted_at': quote.get('converted_at') or db.one('SELECT NOW() n')['n'],
+    })
+    for row in db.rows('SELECT * FROM wf_quotation_items WHERE quotation_id=%s ORDER BY id', [quote['id']]):
+        over = {'quotation_id': new_quote, 'order_item_id': items[int(row['order_item_id'])]}
+        if row.get('measurement_id'):
+            over['measurement_id'] = measures.get(int(row['measurement_id']))
+        if row.get('drawing_id'):
+            over['drawing_id'] = drawings.get(int(row['drawing_id']))
+        _dup_row('wf_quotation_items', row, ('id',), over)
+    wf_log(new_id, u, 'order', 'Duplicated from order #' + str(int(oid)).zfill(4) + '. Sent for admin approval.')
+    db.commit()
+    session['go_orders'] = 1
     return True

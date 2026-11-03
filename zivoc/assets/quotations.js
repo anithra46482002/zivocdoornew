@@ -2,7 +2,7 @@
 const qtForm=document.querySelector('.qt-create');
 if(qtForm&&!qtForm.hasAttribute('data-order')){
  const $=id=>document.getElementById(id);
- const code=$('qt-item-code'),itemName=$('qt-item-name'),itemQty=$('qt-item-qty'),itemPrice=$('qt-item-price'),message=$('qt-item-message'),rows=$('qt-product-rows');
+ const code=$('qt-item-code'),itemQty=$('qt-item-qty'),itemPrice=$('qt-item-price'),message=$('qt-item-message'),rows=$('qt-product-rows');
  const discPer=$('qt-disc-per'),discAmt=$('qt-disc-amt'),discHidden=$('qt-discount');
  let serial=Date.now(),lastEdited='per';
  const money=value=>(Math.round(value*100)/100).toFixed(2);
@@ -27,7 +27,6 @@ if(qtForm&&!qtForm.hasAttribute('data-order')){
 
  code.addEventListener('change',()=>{
   const option=code.selectedOptions[0];
-  itemName.value=option&&option.value?option.dataset.name:'';
   itemPrice.value=option&&option.value?money(number(option.dataset.price||0)):'0.00';
  });
 
@@ -35,9 +34,9 @@ if(qtForm&&!qtForm.hasAttribute('data-order')){
   const key=String(serial++),tr=document.createElement('tr');
   tr.insertCell().dataset.qtSl='';
    const actions=tr.insertCell();actions.className='zf-row-actions';
-    for(const [cls,attr,text,title,hidden]of[['zf-icon-btn zf-del','qtRemove','Delete','Delete',false]]){
-    const button=document.createElement('button');button.type='button';button.className=cls;button.dataset[attr]='';button.textContent=text;button.title=title;button.hidden=hidden;actions.append(button);
-   }
+    for(const [cls,attr,text,title,hidden]of[['zf-icon-btn zf-edit','qtEdit','Edit','Edit',false],['zf-icon-btn zf-save','qtSave','Save','Save',true],['zf-icon-btn zf-del','qtRemove','Delete','Delete',false]]){
+     const button=document.createElement('button');button.type='button';button.className=cls;button.dataset[attr]='';button.textContent=text;button.title=title;button.hidden=hidden;actions.append(button);
+    }
    const codeCell=tr.insertCell(),codeText=document.createElement('span');codeText.dataset.qtCodeText='';codeText.textContent=codeValue;codeCell.append(codeText);
    const hiddenCode=document.createElement('input');hiddenCode.type='hidden';hiddenCode.name=`qt_items[${key}][code]`;hiddenCode.value=codeValue;codeCell.append(hiddenCode);
    const nameCell=tr.insertCell();nameCell.dataset.qtNameText='';nameCell.textContent=name;
@@ -57,7 +56,7 @@ if(qtForm&&!qtForm.hasAttribute('data-order')){
   if(!option||!option.value||!itemQty.checkValidity()||!itemPrice.checkValidity()||number(itemQty.value)<1){message.textContent='Select an item, a whole quantity and a valid price.';return;}
   if(rows.querySelectorAll('tr').length>=100){message.textContent='Maximum 100 product rows.';return;}
   rows.append(buildRow(option.value,option.dataset.name,itemQty.value,itemPrice.value));
-  code.value='';itemName.value='';itemQty.value='1';itemPrice.value='0.00';message.textContent='Item added.';
+  code.value='';itemQty.value='1';itemPrice.value='0.00';message.textContent='Item added.';
   refresh();
  });
 
@@ -73,27 +72,19 @@ if(qtForm&&!qtForm.hasAttribute('data-order')){
     dialog.showModal();
    }
 
-  if(edit){
-   const row=edit.closest('tr');
-   row.querySelectorAll('input[type="number"]').forEach(input=>{input.readOnly=false;});
-   const hidden=row.querySelector('[name$="[code]"]'),text=row.querySelector('[data-qt-code-text]');
-   if(hidden&&text&&!row.querySelector('[data-qt-code-select]')){
-    const select=code.cloneNode(true);select.removeAttribute('id');select.dataset.qtCodeSelect='';select.value=hidden.value;
-    text.hidden=true;text.after(select);
+   if(edit){
+    const row=edit.closest('tr'),qtyInput=row.querySelector('[name$="[quantity]"]');
+    qtyInput.readOnly=false;
+    edit.hidden=true;row.querySelector('[data-qt-save]').hidden=false;qtyInput.focus();qtyInput.select();
    }
-   edit.hidden=true;row.querySelector('[data-qt-save]').hidden=false;row.querySelector('[name$="[quantity]"]').focus();
-  }
-  if(save){
-   const row=save.closest('tr'),inputs=row.querySelectorAll('input[type="number"]'),select=row.querySelector('[data-qt-code-select]');
-   if(![...inputs].every(input=>input.checkValidity())||(select&&!select.value)){message.textContent='Enter a valid code, quantity and price.';return;}
-   if(select){
-    const hidden=row.querySelector('[name$="[code]"]'),text=row.querySelector('[data-qt-code-text]'),option=select.selectedOptions[0];
-    if(hidden.value!==select.value){row.querySelector('[name$="[unit_price]"]').value=money(number(option.dataset.price||0));}
-    hidden.value=select.value;text.textContent=select.value;text.hidden=false;
-    row.querySelector('[data-qt-name-text]').textContent=option.dataset.name;select.remove();
+   if(save){
+    const row=save.closest('tr'),qtyInput=row.querySelector('[name$="[quantity]"]'),priceInput=row.querySelector('[name$="[unit_price]"]');
+    if(!qtyInput.checkValidity()||number(qtyInput.value)<1){message.textContent='Enter a valid whole quantity.';qtyInput.focus();return;}
+    qtyInput.readOnly=true;priceInput.readOnly=true;
+    const totalCell=row.querySelector('[data-qt-line-total]');
+    if(totalCell)totalCell.textContent=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2}).format(number(qtyInput.value)*number(priceInput.value));
+    save.hidden=true;row.querySelector('[data-qt-edit]').hidden=false;message.textContent='Item updated.';refresh();
    }
-   inputs.forEach(input=>{input.readOnly=true;});save.hidden=true;row.querySelector('[data-qt-edit]').hidden=false;refresh();
-  }
  });
  qtForm.addEventListener('input',event=>{
   const target=event.target;
