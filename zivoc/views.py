@@ -26,7 +26,7 @@ from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf
                        wf_ready, wf_survey)
 
 ALLOWED_PAGES = ('home', 'leads', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
-                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks')
+                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
@@ -238,6 +238,35 @@ def ctx_orders(u, all_access):
     }
 
 
+
+
+def ctx_leaderboard(u):
+    date_from = date_to = ''
+    try:
+        date_from = wf_date(request.args['from']) if request.args.get('from') else ''
+    except AppError:
+        date_from = ''
+    try:
+        date_to = wf_date(request.args['to']) if request.args.get('to') else ''
+    except AppError:
+        date_to = ''
+    where = ['q.converted_at IS NOT NULL']
+    params = []
+    if date_from:
+        where.append('q.converted_at>=%s')
+        params.append(date_from)
+    if date_to:
+        where.append('q.converted_at<%s')
+        params.append(add_days(date_to, 1))
+    rows = db.rows(
+        'SELECT x.id,x.name,x.role,COUNT(*) orders,COALESCE(SUM(q.subtotal),0) subtotal FROM wf_quotations q '
+        'JOIN orders o ON o.id=q.order_id JOIN users x ON x.id=o.salesman_id WHERE ' + ' AND '.join(where) +
+        ' GROUP BY x.id,x.name,x.role ORDER BY subtotal DESC,orders DESC,x.name', params)
+    for index, row in enumerate(rows):
+        row['rank'] = index + 1
+        row['subtotal'] = float(row['subtotal'])
+    return {'lb_rows': rows, 'lb_total': sum(r['subtotal'] for r in rows), 'lb_orders': sum(int(r['orders']) for r in rows),
+            'f_from': date_from, 'f_to': date_to}
 
 
 def ctx_order(u, all_access):
@@ -703,6 +732,8 @@ def build_context(u, page):
         ctx.update(ctx_commissions(u, all_access))
     elif page == 'commission_schemes':
         ctx.update({'schemes': db.rows('SELECT s.*,(SELECT COUNT(*) FROM users x WHERE x.commission_scheme_id=s.id) members FROM commission_schemes s ORDER BY s.name')})
+    elif page == 'leaderboard':
+        ctx.update(ctx_leaderboard(u))
     elif page == 'team':
         ctx.update(ctx_team(u))
     elif page == 'quotation_create':
@@ -739,7 +770,7 @@ def index():
         u = user()
     if page not in ALLOWED_PAGES:
         page = 'home'
-    if page in ('team', 'commission_schemes', 'deletion_logs', 'stocks') and (not u or u['role'] != 'admin'):
+    if page in ('team', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard') and (not u or u['role'] != 'admin'):
         page = 'home'
     notices = []
     for key in ('flash', 'error'):
@@ -751,7 +782,11 @@ def index():
         page = 'home'
     ctx = build_context(u, page)
     ctx['notices'] = notices
-    ctx['nav'] = tuple(item for item in NAV if not (u['role'] == 'freelancer' and item[0] in FREELANCER_HIDDEN))
+    items = [item for item in NAV if not (u['role'] == 'freelancer' and item[0] in FREELANCER_HIDDEN)]
+    if u['role'] == 'admin':
+        at = next((i for i, item in enumerate(items) if item[0] == 'quotations'), len(items) - 1) + 1
+        items.insert(at, ('leaderboard', 'Leaderboard'))
+    ctx['nav'] = tuple(items)
     ctx['bottom_nav'] = BOTTOM_NAV
     return render_template('index.html', **ctx)
 

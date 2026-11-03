@@ -1,0 +1,7 @@
+<div class="page-heading"><div><h1>Leaderboard</h1><p class="muted">Ranked by subtotal of quotations converted to orders</p></div></div>
+{{ date_pills('leaderboard', {}, f_from, f_to) }}
+<section class="card lb-card">
+<div class="lb-sum"><span>Orders converted <strong>{{ lb_orders }}</strong></span><span>Total subtotal <strong>{{ '{:,.2f}'.format(lb_total) }}</strong></span></div>
+{% if lb_rows %}<div class="lb-list">{% for r in lb_rows %}<article class="lb-item lb-r{{ r['rank'] if r['rank'] <= 3 else 'n' }}"><span class="lb-rank">{{ r['rank'] }}</span><span class="ld-av ld-c{{ r['id'] % 6 }}">{{ (r['name'] or '?')[:1]|upper }}</span><div class="lb-info"><strong>{{ r['name'] }}</strong><small>{{ r['role']|capitalize }} &middot; {{ r['orders'] }} order{{ '' if r['orders'] == 1 else 's' }}</small></div><div class="lb-amt"><small>Subtotal</small><strong>{{ '{:,.2f}'.format(r['subtotal']) }}</strong></div></article>{% endfor %}</div>
+{% else %}{{ empty_state('No converted orders in this period.') }}{% endif %}
+</section>
