@@ -202,7 +202,7 @@ button,.button,.sidebar nav a{min-height:44px}
 .lead-more>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg);margin-top:-4px;transition:transform .2s}
 .lead-more[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
 .lead-more>.zf-grid{padding:0 18px 18px}
-.qd-toggle{display:none}
+.qt-approved{margin-left:auto;color:#16a34a;font-weight:700;white-space:nowrap;align-self:center}
 .zf-order-id{display:none}
 .ov-hide-terms{display:none}
 .zf-foot .ov-hide-terms~.zf-sum{grid-column:1/-1}
@@ -266,13 +266,6 @@ button,.button,.sidebar nav a{min-height:44px}
  .ov-items td:nth-child(5)::before{content:"Qty";color:var(--muted)}
  .ov-items td:nth-child(6)::before{content:"Price";color:var(--muted)}
  .ov-items td:nth-child(7)::before{content:"Total";color:var(--muted)}
- .qd-toggle{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;margin-left:auto;border-radius:50%;background:var(--bg);border:0;color:var(--ink);flex:none}
-  .qd-toggle svg{width:18px;height:18px;transition:transform .2s}
-  .qd-open .qd-toggle svg{transform:rotate(180deg)}
-  .qd-card .zf-title-row{align-items:center}
-  .qd-card .zf-title{margin-bottom:0;cursor:pointer}
-  .qd-card.qd-open .zf-title-row{margin-bottom:20px}
-  .qd-card:not(.qd-open) .zf-grid{display:none}
  .pf-top{gap:16px}
  .pf-avatar-wrap .avatar.large{width:96px;height:96px;font-size:38px}
 }

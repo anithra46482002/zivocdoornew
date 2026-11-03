@@ -207,6 +207,20 @@ def stock_ensure():
     )
 
 
+def approval_ensure():
+    if db.one("SELECT meta_value FROM wf_meta WHERE meta_key='order_approval_v1'"):
+        return
+    columns = {
+        'approval_status': 'VARCHAR(20) NULL',
+        'approved_by': 'INT NULL',
+        'approved_at': 'DATETIME NULL',
+    }
+    for column, definition in columns.items():
+        if not db.one("SHOW COLUMNS FROM orders LIKE '%s'" % column):
+            db.q('ALTER TABLE orders ADD COLUMN `%s` %s' % (column, definition))
+    db.q("INSERT IGNORE INTO wf_meta(meta_key,meta_value) VALUES ('order_approval_v1','1')")
+
+
 def ensure_all():
 
     if _ready['done']:
@@ -229,5 +243,6 @@ def ensure_all():
         deletion_ensure()
         notify_ensure()
         stock_ensure()
+        approval_ensure()
 
         _ready['done'] = True

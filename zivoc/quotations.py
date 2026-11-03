@@ -126,6 +126,8 @@ def qt_action(action, u):
         return _qt_schedule(u)
     if action == 'qt_convert':
         return _qt_convert(u)
+    if action == 'qt_approve':
+        return _qt_approve(u)
     if action != 'qt_create':
         return False
     session.pop('quote_created_order', None)
@@ -317,9 +319,12 @@ def qt_edit_data(u, oid):
         state = 'scheduled'
     else:
         state = 'pending'
+    approver = None
+    if order.get('approval_status') == 'approved' and order.get('approved_by'):
+        approver = (db.one('SELECT name FROM users WHERE id=%s', [order['approved_by']]) or {}).get('name')
     return {
         'order': order, 'quote': quote, 'survey': survey, 'survey_state': state, 'survey_done': done,
-        'converted': bool(quote.get('converted_at')), 'voucher': 'ZIV-Q-' + str(quote['quote_date'])[:4] + '-' + str(int(quote['id'])).zfill(5),
+        'approval_status': order.get('approval_status'), 'approver': approver, 'converted': bool(quote.get('converted_at')), 'voucher': 'ZIV-Q-' + str(quote['quote_date'])[:4] + '-' + str(int(quote['id'])).zfill(5),
         'old': old,
     }
 
@@ -454,8 +459,23 @@ def _qt_convert(u):
     if not _survey_done(survey) or any(int(i['id']) not in covered for i in wf_items(oid)):
         raise AppError('Complete the door survey for all items before converting to an order.')
     db.q('UPDATE wf_quotations SET converted_at=NOW() WHERE id=%s', [quote['id']])
-    db.q("UPDATE orders SET total=%s,stage='order' WHERE id=%s", [quote['grand_total'], oid])
+    db.q("UPDATE orders SET total=%s,stage='order',approval_status='awaiting',approved_by=NULL,approved_at=NULL WHERE id=%s", [quote['grand_total'], oid])
     wf_log(oid, u, 'order', 'Quotation ' + 'ZIV-Q-' + str(quote['quote_date'])[:4] + '-' + str(int(quote['id'])).zfill(5) + ' converted to order.')
     db.commit()
     session['go_orders'] = 1
+    return True
+
+
+def _qt_approve(u):
+    require_admin(u)
+    oid = wf_id('order_id')
+    db.begin()
+    order = db.one('SELECT * FROM orders WHERE id=%s FOR UPDATE', [oid])
+    if not order:
+        raise AppError('Order unavailable.')
+    if order.get('approval_status') != 'awaiting':
+        raise AppError('This order is not awaiting approval.')
+    db.q("UPDATE orders SET approval_status='approved',approved_by=%s,approved_at=NOW() WHERE id=%s AND approval_status='awaiting'", [u['id'], oid])
+    wf_log(oid, u, order['stage'], 'Order approved by ' + str(u['name']) + '.')
+    db.commit()
     return True

@@ -167,13 +167,28 @@ def ctx_orders(u, all_access):
     if date_to:
         where.append('o.created_at<%s')
         params.append(add_days(date_to, 1))
+    op_filters = {'awaiting_approval': 'Awaiting for approval', 'approved': 'Approved'}
+    op_filters.update(STAGES)
     stage = []
     for value in args.getlist('stage'):
-        if value in STAGES and value not in stage:
+        if value in op_filters and value not in stage:
             stage.append(value)
     if stage:
-        where.append('o.stage IN (%s)' % ','.join(['%s'] * len(stage)))
-        params.extend(stage)
+        conds = []
+        plain = []
+        for value in stage:
+            if value == 'awaiting_approval':
+                conds.append("o.approval_status='awaiting'")
+            elif value == 'approved':
+                conds.append("(o.approval_status='approved' AND o.stage='order')")
+            elif value == 'order':
+                conds.append("(o.stage='order' AND o.approval_status IS NULL)")
+            else:
+                plain.append(value)
+        if plain:
+            conds.append('o.stage IN (%s)' % ','.join(['%s'] * len(plain)))
+            params.extend(plain)
+        where.append('(' + ' OR '.join(conds) + ')')
     search = args.get('search', '').strip()[:100]
     if search:
         where.append('(o.customer LIKE %s OR o.phone LIKE %s OR CAST(o.id AS CHAR) LIKE %s OR u.name LIKE %s)')
@@ -202,11 +217,17 @@ def ctx_orders(u, all_access):
         index = keys.index(row['stage']) if row['stage'] in keys else 0
         row['progress'] = int(round((index + 1) * 100 / len(keys)))
         row['verified'] = row['stage'] in ('verified', 'production')
+        if row.get('approval_status') == 'awaiting':
+            row['operation'] = 'Awaiting for approval'
+        elif row.get('approval_status') == 'approved' and row['stage'] == 'order':
+            row['operation'] = 'Approved'
+        else:
+            row['operation'] = STAGES.get(row['stage'], row['stage'])
     keep = {key: value for key, value in (('from', date_from), ('to', date_to), ('stage', stage), ('search', search), ('limit', limit)) if value not in ('', None)}
     return {
         'request_lead': lead_id, 'orders': orders, 'f_from': date_from, 'f_to': date_to, 'f_stage': stage, 'f_search': search, 'f_limit': limit,
         'o_count': count, 'o_amount': float(count_row['amount']), 'o_qty': float(qty_row['qty']), 'o_page': page_no, 'o_pages': pages,
-        'o_offset': offset, 'o_query': urlencode(keep, doseq=True), 'o_range': bool(date_from or date_to),
+        'o_offset': offset, 'o_query': urlencode(keep, doseq=True), 'o_range': bool(date_from or date_to), 'op_filters': op_filters,
     }
 
 
