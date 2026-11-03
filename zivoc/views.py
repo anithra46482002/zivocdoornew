@@ -26,7 +26,7 @@ from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf
                        wf_ready, wf_survey)
 
 ALLOWED_PAGES = ('home', 'leads', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
-                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks')
+                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
@@ -150,7 +150,14 @@ def ctx_orders(u, all_access):
         except AppError:
             lead_id = None
     args = request.args
-    where = ['1=1' if all_access else 'o.salesman_id=%d' % int(u['id'])]
+    admin = u['role'] == 'admin'
+    tab = 'team' if admin and args.get('tab') == 'team' else ('my' if admin else '')
+    if tab == 'my':
+        where = ['o.salesman_id=%d' % int(u['id'])]
+    elif tab == 'team':
+        where = ['o.salesman_id<>%d' % int(u['id'])]
+    else:
+        where = ['1=1' if all_access else 'o.salesman_id=%d' % int(u['id'])]
     params = []
     date_from = date_to = ''
     try:
@@ -223,9 +230,9 @@ def ctx_orders(u, all_access):
             row['operation'] = 'Approved'
         else:
             row['operation'] = STAGES.get(row['stage'], row['stage'])
-    keep = {key: value for key, value in (('from', date_from), ('to', date_to), ('stage', stage), ('search', search), ('limit', limit)) if value not in ('', None)}
+    keep = {key: value for key, value in (('from', date_from), ('to', date_to), ('stage', stage), ('search', search), ('limit', limit), ('tab', tab)) if value not in ('', None)}
     return {
-        'request_lead': lead_id, 'orders': orders, 'f_from': date_from, 'f_to': date_to, 'f_stage': stage, 'f_search': search, 'f_limit': limit,
+        'request_lead': lead_id, 'orders': orders, 'f_from': date_from, 'f_to': date_to, 'f_stage': stage, 'f_search': search, 'f_limit': limit, 'o_tab': tab,
         'o_count': count, 'o_amount': float(count_row['amount']), 'o_qty': float(qty_row['qty']), 'o_page': page_no, 'o_pages': pages,
         'o_offset': offset, 'o_query': urlencode(keep, doseq=True), 'o_range': bool(date_from or date_to), 'op_filters': op_filters,
     }
@@ -354,6 +361,53 @@ def ctx_survey(u, all_access):
         return {'error': None, 'o': o, 'survey_items': items, 'survey_start': start, 'handle_brands': brands, 'survey_status': wf_survey(oid)['status']}
     except Exception as exc:
         return {'error': str(exc), 'o': None, 'survey_items': [], 'survey_start': 0, 'handle_brands': [], 'survey_status': ''}
+
+def ctx_survey_all(u, all_access):
+    try:
+        if u['role'] == 'finance':
+            raise AppError('Sales or admin access required.')
+        o = owner('orders', to_int(request.args.get('id', 0)), u)
+        oid = int(o['id'])
+        saved = {}
+        for m in wf_measurements(oid):
+            saved.setdefault(int(m['order_item_id']), m)
+        def side(m, key, fallback, unit):
+            if not m:
+                return ''
+            raw = m.get(key)
+            if raw in (None, ''):
+                value = float(m[fallback] or 0)
+                raw = ('%g' % value) if value > 0 else ''
+            try:
+                return '%g' % round(float(raw) / (25.4 if unit == 'in' else 10), 3)
+            except (TypeError, ValueError):
+                return str(raw)
+        def valid(text):
+            try:
+                return 0.1 <= float(text) <= 20000
+            except (TypeError, ValueError):
+                return False
+        rows = []
+        for item in wf_items(oid):
+            m = saved.get(int(item['id']))
+            unit = ((m.get('display_unit') or 'cm') if m else 'cm')
+            unit = 'in' if unit == 'in' else 'cm'
+            row = {
+                'name': item['name'], 'quantity': int(item['quantity']), 'surveyed': bool(m), 'unit': unit,
+                'frame': 'noframe' if m and m.get('frame_mode') == 'noframe' else 'frame',
+                'top': side(m, 'side_top', 'opening_width', unit), 'bottom': side(m, 'side_bottom', 'opening_width', unit),
+                'left': side(m, 'side_left', 'opening_height', unit), 'right': side(m, 'side_right', 'opening_height', unit),
+                'inner': (m.get('inner_detail') or '') if m else '',
+                'room': ('' if (m.get('location') or '').startswith('Survey ') else (m.get('location') or '')) if m else '',
+                'hinge': (m.get('direction') or '') if m else '',
+                'brand': (m.get('handle_brand') or '') if m else '',
+            }
+            row['complete'] = all(valid(row[k]) for k in ('top', 'bottom', 'left', 'right')) and bool(row['inner'].strip()) and row['hinge'] in ('Left', 'Right')
+            rows.append(row)
+        return {'error': None, 'o': o, 'survey_rows_all': rows}
+    except Exception as exc:
+        return {'error': str(exc), 'o': None, 'survey_rows_all': []}
+
 
 
 def ctx_products(u):
@@ -637,6 +691,8 @@ def build_context(u, page):
         ctx.update(ctx_order(u, all_access))
     elif page == 'survey':
         ctx.update(ctx_survey(u, all_access))
+    elif page == 'survey_all':
+        ctx.update(ctx_survey_all(u, all_access))
     elif page == 'products':
         ctx.update(ctx_products(u))
     elif page == 'checkout':

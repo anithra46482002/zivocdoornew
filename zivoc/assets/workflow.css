@@ -86,3 +86,4 @@
 @media print{.wf-document .qe-sheet{max-width:none;padding:0}.qe-title{margin-top:10px}}
 .qe-sheet{padding-top:120px}
 @media print{.wf-document .qe-sheet{padding-top:45mm}}
+.sv-view{margin-bottom:22px}.sv-view .sv-side input{pointer-events:none}.sv-view .sv-toggle button:disabled{opacity:1;cursor:default}.sv-summary td:first-child{font-weight:650;width:40%}

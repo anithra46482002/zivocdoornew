@@ -81,7 +81,7 @@ def _form():
 
 
 def lead_create(u):
-    sid = salesman(u)
+    sid = int(u['id']) if u['role'] == 'admin' and not val('salesman_id') else salesman(u)
     data = _form()
     check_phone(data['phone'])
     db.begin()
@@ -122,7 +122,12 @@ def party_people(u):
 
 
 def lead_listing(args, u):
-    where = ['1=1' if privileged(u) else 'l.salesman_id=%d' % int(u['id'])]
+    admin = u['role'] == 'admin'
+    tab = 'team' if admin and args.get('tab') == 'team' else ('my' if admin else '')
+    if admin and tab == 'my':
+        where = ['l.salesman_id=%d' % int(u['id'])]
+    else:
+        where = ['1=1' if privileged(u) else 'l.salesman_id=%d' % int(u['id'])]
     params = []
     date_from = date_to = ''
     for key in ('from', 'to'):
@@ -170,9 +175,9 @@ def lead_listing(args, u):
                    ' ORDER BY l.id DESC LIMIT %d OFFSET %d' % (size, offset), params)
     for row in rows:
         row['number'] = lead_number(row)
-    keep = {key: value for key, value in (('from', date_from), ('to', date_to), ('customer', customer), ('status', stage), ('search', search)) if value}
+    keep = {key: value for key, value in (('from', date_from), ('to', date_to), ('customer', customer), ('status', stage), ('search', search), ('tab', tab)) if value}
     return {
-        'leads': rows, 'f_from': date_from, 'f_to': date_to, 'f_customer': customer, 'f_status': stage, 'f_search': search, 'f_limit': limit,
+        'leads': rows, 'f_from': date_from, 'f_to': date_to, 'f_customer': customer, 'f_status': stage, 'f_search': search, 'f_limit': limit, 'l_tab': tab,
         'l_count': count, 'l_page': page_no, 'l_pages': pages, 'l_offset': offset, 'l_keep': keep, 'l_query': urlencode(dict(keep, limit=limit), doseq=True),
         'l_range': bool(date_from or date_to), 'LEAD_STAGES': LEAD_STAGES, 'LEAD_LIMITS': LEAD_LIMITS,
     }

@@ -57,13 +57,15 @@ def area(label, name, value=''):
     return Markup('<label>%s<textarea name="%s" required>%s</textarea></label>') % (label, name, '' if value is None else value)
 
 
-def assignment(u):
+def assignment(u, optional=False):
     if not privileged(u):
         return Markup('')
     options = Markup('').join(
         Markup('<option value="%s">%s</option>') % (row['id'], '%s \u00b7 %s' % (row['name'], str(row['role']).capitalize()))
         for row in db.rows("SELECT id,name,role FROM users WHERE role IN ('salesman','freelancer','fabricator') AND active=1 ORDER BY name")
     )
+    if optional and u['role'] == 'admin':
+        return Markup('<label>Assign salesman / freelancer<select name="salesman_id"><option value="">Myself (no assignment)</option>%s</select></label>') % options
     return Markup('<label>Assign salesman / freelancer<select name="salesman_id" required><option value="">Select salesman or freelancer</option>%s</select></label>') % options
 
 

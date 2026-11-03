@@ -1,0 +1,35 @@
+<a class="back" href="{{ ('?page=quotation_create&id=%d&view=order' % o['id']) if o else '?page=orders' }}">← Back to order</a>
+{% if error %}<p class="notice error">{{ error }}</p>{% else %}
+<div class="page-heading"><div><h1>Order status</h1><p class="muted">{{ survey_rows_all|length }} item{{ '' if survey_rows_all|length == 1 else 's' }} in this order</p></div></div>
+{% for it in survey_rows_all %}{% set ix = loop.index %}
+<section class="card sv-card sv-view">
+<div class="sv-head"><div><span class="eyebrow">ITEM {{ ix }} OF {{ survey_rows_all|length }}</span><h2>{{ it['name'] }}</h2><p class="muted">Quantity {{ it['quantity'] }}</p></div>{% if it['complete'] %}<span class="badge sv-ok">Complete</span>{% else %}<span class="badge">{{ 'Incomplete' if it['surveyed'] else 'Not surveyed' }}</span>{% endif %}</div>
+<div class="sv-tools"><div class="sv-toggle" role="group" aria-label="Frame"><button type="button" class="{{ 'active' if it['frame'] == 'frame' else '' }}" disabled>Frame</button><button type="button" class="{{ 'active' if it['frame'] == 'noframe' else '' }}" disabled>No Frame</button></div><div class="sv-toggle" role="group" aria-label="Unit"><button type="button" class="{{ 'active' if it['unit'] == 'cm' else '' }}" disabled>CM</button><button type="button" class="{{ 'active' if it['unit'] == 'in' else '' }}" disabled>Inches</button></div></div>
+<div class="sv-stage"><div class="sv-figure">
+<label class="sv-side sv-top">Top ({{ it['unit'] }})<input type="text" readonly value="{{ it['top'] }}"></label>
+<label class="sv-side sv-bottom">Bottom ({{ it['unit'] }})<input type="text" readonly value="{{ it['bottom'] }}"></label>
+<label class="sv-side sv-left">Left ({{ it['unit'] }})<input type="text" readonly value="{{ it['left'] }}"></label>
+<label class="sv-side sv-right">Right ({{ it['unit'] }})<input type="text" readonly value="{{ it['right'] }}"></label>
+<label class="sv-side sv-inner">Center<input type="text" readonly value="{{ it['inner'] }}"></label>
+<svg class="sv-door" viewBox="0 30 300 430" role="img" aria-label="Door frame technical drawing" data-hinge="{{ it['hinge'] }}" data-frame="{{ '0' if it['frame'] == 'noframe' else '1' }}">
+<defs><pattern id="sv-hatch-{{ ix }}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8a90a0" stroke-width="1"/></pattern></defs>
+<path class="sv-frame" d="M20 40 H280 V450 H270 V50 H30 V450 H20 Z" fill="url(#sv-hatch-{{ ix }})" stroke="#202127" stroke-width="1.8" stroke-linejoin="miter"/>
+<rect class="sv-in1" x="30" y="50" width="240" height="400" fill="#f7f6fb"/>
+<rect x="34" y="54" width="232" height="392" fill="#ffffff" stroke="#202127" stroke-width="1.5"/>
+<path d="M4 450 H296" stroke="#202127" stroke-width="2.4"/>
+<g class="h-l sv-dash"><path d="M34 255 L266 54 M34 255 L266 446" stroke="#7c6fd6" stroke-width="1" stroke-dasharray="6 5" fill="none"/></g>
+<g class="h-r sv-dash"><path d="M266 255 L34 54 M266 255 L34 446" stroke="#7c6fd6" stroke-width="1" stroke-dasharray="6 5" fill="none"/></g>
+<g class="h-l">{% for cy in (110, 255, 400) %}<g transform="translate(32 {{ cy }})"><rect x="-8" y="-16" width="16" height="32" rx="2" fill="#d5d9e2" stroke="#202127" stroke-width="1.2"/><line x1="-8" y1="-5" x2="8" y2="-5" stroke="#202127" stroke-width="1"/><line x1="-8" y1="5" x2="8" y2="5" stroke="#202127" stroke-width="1"/><circle cx="0" cy="-11" r="1.6" fill="#202127"/><circle cx="0" cy="11" r="1.6" fill="#202127"/></g>{% endfor %}</g>
+<g class="h-r">{% for cy in (110, 255, 400) %}<g transform="translate(268 {{ cy }})"><rect x="-8" y="-16" width="16" height="32" rx="2" fill="#d5d9e2" stroke="#202127" stroke-width="1.2"/><line x1="-8" y1="-5" x2="8" y2="-5" stroke="#202127" stroke-width="1"/><line x1="-8" y1="5" x2="8" y2="5" stroke="#202127" stroke-width="1"/><circle cx="0" cy="-11" r="1.6" fill="#202127"/><circle cx="0" cy="11" r="1.6" fill="#202127"/></g>{% endfor %}</g>
+<g class="h-l"><rect x="233" y="228" width="18" height="60" rx="9" fill="#e5e7eb" stroke="#202127" stroke-width="1.2"/><rect x="206" y="252" width="40" height="11" rx="5.5" fill="#cfd3dc" stroke="#202127" stroke-width="1.2"/><circle cx="242" cy="257" r="4" fill="#202127"/></g>
+<g class="h-r"><rect x="49" y="228" width="18" height="60" rx="9" fill="#e5e7eb" stroke="#202127" stroke-width="1.2"/><rect x="54" y="252" width="40" height="11" rx="5.5" fill="#cfd3dc" stroke="#202127" stroke-width="1.2"/><circle cx="58" cy="257" r="4" fill="#202127"/></g>
+</svg>
+</div></div>
+<div class="table-scroll"><table class="hr-table sv-summary"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>
+<tr><td>Room</td><td>{{ it['room'] or '—' }}</td></tr>
+<tr><td>Hinge Position</td><td>{{ it['hinge'] or '—' }}</td></tr>
+<tr><td>Lock brand</td><td>{{ it['brand'] or '—' }}</td></tr>
+</tbody></table></div>
+</section>
+{% else %}<div class="card">{{ empty_state('This order has no items.') }}</div>{% endfor %}
+{% endif %}

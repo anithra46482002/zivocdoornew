@@ -12,7 +12,7 @@
 <label class="zf-c4">PIN Code :<input type="text" inputmode="numeric" maxlength="10" name="postal_code" placeholder="Enter PIN Code" value="{{ old.get('postal_code', '') }}"></label>
 <label class="zf-c4">State :<select name="state"><option value="">Select State</option>{% for s in ['Kerala', 'Tamil Nadu', 'Karnataka'] %}<option {{ 'selected' if old.get('state', '') == s else '' }}>{{ s }}</option>{% endfor %}{% if old.get('state') and old.get('state') not in ['Kerala', 'Tamil Nadu', 'Karnataka'] %}<option selected>{{ old.get('state') }}</option>{% endif %}</select></label>
 <label class="zf-c4">District :<input type="text" name="district" placeholder="Enter District" value="{{ old.get('district', '') }}"></label>
-{% if all_access and not editing %}<div class="zf-c12">{{ assignment(u) }}</div>{% endif %}
+{% if all_access and not editing %}<div class="zf-c12">{{ assignment(u, True) }}</div>{% endif %}
 <label class="zf-c12">Lead Remark :<textarea name="remark" placeholder="Enter Lead Remark">{{ old.get('remark', '') }}</textarea></label>
 <label class="zf-c12">Next Contact Date :<input type="date" name="contact_date" value="{{ old.get('contact_date', '') }}"></label>
 {% if editing %}<label class="zf-c4">Status :<select name="stage">{% for s in ['Lead', 'Oppurtunity', 'Oppurtunity 50%', 'Oppurtunity 75%', 'Oppurtunity 90%', 'Quotation', 'Do not Contact', 'Lost Quotation'] %}<option {{ 'selected' if old.get('stage', 'Lead') == s else '' }}>{{ s }}</option>{% endfor %}</select></label><label class="zf-c8">Status Remark :<textarea name="status_remark">{{ old.get('status_remark', '') }}</textarea></label>{% endif %}

@@ -430,3 +430,18 @@ button,.button,.sidebar nav a{min-height:44px}
 .sv-room{display:block;margin:16px 0 0;font-weight:600}.sv-room input{display:block;width:100%;margin-top:6px}
 .ld-act{flex:none;width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;text-decoration:none}.ld-call{background:#e8f1ff;color:#2f6fe4}.ld-wa{background:#e5f8ec;color:#1faa59}.ld-item{gap:8px}
 .ol-icon:has(>img){background:transparent;padding:0;min-width:34px;height:34px}.ol-icon>img{width:34px;height:34px;object-fit:contain;border-radius:8px;display:block}.ol-svr:has(>img){border-radius:10px}.ol-svr:has(>img){background:transparent}
+.ld-tabs{display:flex;gap:8px;border-bottom:1.5px solid var(--purple);margin:0 0 16px}.ld-tab{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;background:#fff;color:var(--ink);font-weight:650;font-size:14px;text-decoration:none}.ld-tab svg{width:16px;height:16px}.ld-tab.active{background:var(--purple);border-color:var(--purple);color:#fff}
+.ld-owner{flex:none;width:190px;display:flex;flex-direction:column;gap:5px;padding-left:20px;margin-right:8px;border-left:1px solid var(--line)}.ld-owner small{font-size:12px;color:var(--muted)}.ld-owner-chip{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;background:#ece8fb;color:#2b2150;font-size:13px;font-weight:650;padding:4px 12px;border-radius:999px}.ld-owner-chip svg{width:14px;height:14px}
+@media(max-width:640px){.ld-owner{width:auto;max-width:110px;padding-left:10px;margin-right:0}.ld-tab{padding:9px 14px}}
+@media(max-width:640px){
+.ld-item{flex-wrap:wrap;gap:8px;padding:12px}
+.ld-av{width:40px;height:40px;font-size:16px}
+.ld-info{flex:1 1 0;min-width:0}
+.ld-info strong,.ld-info small,.ld-phone{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ld-phone{display:flex}
+.ld-act,.ld-dots{width:34px;height:34px}
+.ld-owner{order:10;flex:1 1 100%;width:100%;max-width:none;flex-direction:row;align-items:center;gap:8px;padding:8px 0 0;margin:0;border-left:0;border-top:1px solid var(--line)}
+.ld-owner-chip{max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ld-tabs{overflow-x:auto}
+.ld-tab{white-space:nowrap;padding:9px 12px}
+}

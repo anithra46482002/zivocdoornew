@@ -1,1 +1,1 @@
-try{if(new URLSearchParams(location.search).get("page")==="stocks"||localStorage.getItem("zv-sidebar")==="1")document.documentElement.classList.add("sb-collapsed")}catch(e){}
+try{if(["stocks","survey_all"].includes(new URLSearchParams(location.search).get("page"))||localStorage.getItem("zv-sidebar")==="1")document.documentElement.classList.add("sb-collapsed")}catch(e){}

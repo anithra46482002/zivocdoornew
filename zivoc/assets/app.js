@@ -71,7 +71,7 @@ document.querySelector('[data-orders-csv]')?.addEventListener('click',()=>{
  const link=document.createElement('a');link.href=url;link.download='orders.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
 });
 
-(function(){const toggle=document.getElementById('sidebar-toggle');if(!toggle)return;const root=document.documentElement;const sync=()=>toggle.setAttribute('aria-expanded',root.classList.contains('sb-collapsed')?'false':'true');sync();toggle.addEventListener('click',()=>{root.classList.toggle('sb-collapsed');if(new URLSearchParams(location.search).get('page')!=='stocks')try{localStorage.setItem('zv-sidebar',root.classList.contains('sb-collapsed')?'1':'0')}catch(e){}sync();});})();
+(function(){const toggle=document.getElementById('sidebar-toggle');if(!toggle)return;const root=document.documentElement;const sync=()=>toggle.setAttribute('aria-expanded',root.classList.contains('sb-collapsed')?'false':'true');sync();toggle.addEventListener('click',()=>{root.classList.toggle('sb-collapsed');if(!['stocks','survey_all'].includes(new URLSearchParams(location.search).get('page')))try{localStorage.setItem('zv-sidebar',root.classList.contains('sb-collapsed')?'1':'0')}catch(e){}sync();});})();
 document.addEventListener('submit', event => {
   const button = event.submitter;
   const message = button && button.getAttribute('data-confirm');

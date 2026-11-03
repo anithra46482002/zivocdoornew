@@ -94,6 +94,8 @@ def owner(table, record_id, u):
 def salesman(u):
     if not privileged(u):
         return int(u['id'])
+    if u['role'] == 'admin' and not val("salesman_id"):
+        return int(u['id'])
     sid = to_int(val("salesman_id"))
     if not db.one("SELECT id FROM users WHERE id=%s AND role IN ('salesman','freelancer','fabricator') AND active=1", [sid]):
         raise AppError('Select an active salesman or freelancer.')
