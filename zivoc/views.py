@@ -22,13 +22,15 @@ from .stocks import context as stock_context
 from .team import sync_team
 
 from .quotations import qt_edit_data, qt_failed_form, qt_listing, qt_quote_rows
+from .delivery import ctx_delivery, delivery_dialog_ctx
+from .vehicles import ctx_vehicles
 from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf_latest_drawing, wf_measurements, wf_quote_number, wf_quote_status,
                        wf_ready, wf_survey)
 
 ALLOWED_PAGES = ('home', 'leads', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
-                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard')
+                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
-       ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
+       ('delivery', 'Delivery'), ('vehicles', 'Vehicle management'), ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
 BOTTOM_NAV = (('home', 'Home'), ('leads', 'Leads'), ('quotation_create', 'Quotation'), ('orders', 'My Orders'), ('commissions', 'Wallet'))
 
@@ -259,9 +261,9 @@ def ctx_leaderboard(u):
         where.append('q.converted_at<%s')
         params.append(add_days(date_to, 1))
     rows = db.rows(
-        'SELECT x.id,x.name,x.role,COUNT(*) orders,COALESCE(SUM(q.subtotal),0) subtotal FROM wf_quotations q '
+        'SELECT x.id,x.name,x.role,x.avatar,COUNT(*) orders,COALESCE(SUM(q.subtotal),0) subtotal FROM wf_quotations q '
         'JOIN orders o ON o.id=q.order_id JOIN users x ON x.id=o.salesman_id WHERE ' + ' AND '.join(where) +
-        ' GROUP BY x.id,x.name,x.role ORDER BY subtotal DESC,orders DESC,x.name', params)
+        ' GROUP BY x.id,x.name,x.role,x.avatar ORDER BY subtotal DESC,orders DESC,x.name', params)
     for index, row in enumerate(rows):
         row['rank'] = index + 1
         row['subtotal'] = float(row['subtotal'])
@@ -722,6 +724,10 @@ def build_context(u, page):
         ctx.update(ctx_survey(u, all_access))
     elif page == 'survey_all':
         ctx.update(ctx_survey_all(u, all_access))
+    elif page == 'delivery':
+        ctx.update(ctx_delivery(u, all_access))
+    elif page == 'vehicles':
+        ctx.update(ctx_vehicles(u))
     elif page == 'products':
         ctx.update(ctx_products(u))
     elif page == 'checkout':
@@ -738,6 +744,7 @@ def build_context(u, page):
         ctx.update(ctx_team(u))
     elif page == 'quotation_create':
         ctx.update(ctx_quotation_create(u, all_access))
+        ctx.update(delivery_dialog_ctx(u))
     elif page in ('quotations', 'order_forms'):
         ctx.update(ctx_quotations(u))
     elif page == 'quote_templates':
@@ -770,7 +777,7 @@ def index():
         u = user()
     if page not in ALLOWED_PAGES:
         page = 'home'
-    if page in ('team', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard') and (not u or u['role'] != 'admin'):
+    if page in ('team', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles') and (not u or u['role'] != 'admin'):
         page = 'home'
     notices = []
     for key in ('flash', 'error'):
@@ -782,7 +789,7 @@ def index():
         page = 'home'
     ctx = build_context(u, page)
     ctx['notices'] = notices
-    items = [item for item in NAV if not (u['role'] == 'freelancer' and item[0] in FREELANCER_HIDDEN)]
+    items = [item for item in NAV if not (u['role'] == 'freelancer' and item[0] in FREELANCER_HIDDEN) and not (u['role'] != 'admin' and item[0] in ('delivery', 'vehicles'))]
     if u['role'] == 'admin':
         at = next((i for i, item in enumerate(items) if item[0] == 'quotations'), len(items) - 1) + 1
         items.insert(at, ('leaderboard', 'Leaderboard'))
@@ -855,6 +862,23 @@ def brand_image():
     mime = {'jpg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp'}.get(path.suffix.lstrip('.').lower(), 'application/octet-stream')
     response = send_file(path, mimetype=mime)
     response.headers['Content-Disposition'] = 'inline'
+    return response
+
+
+def vehicle_image():
+    u = user()
+    if not u or u['role'] != 'admin':
+        abort(401)
+    record = db.one('SELECT image FROM vehicles WHERE id=%s', [to_int(request.args.get('id', 0))])
+    if not record or not record['image']:
+        abort(404)
+    path = config.VEHICLE_DIR / re.split(r'[\\/]', record['image'])[-1]
+    if not path.is_file():
+        abort(404)
+    mime = {'jpg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp'}.get(path.suffix.lstrip('.').lower(), 'application/octet-stream')
+    response = send_file(path, mimetype=mime)
+    response.headers['Content-Disposition'] = 'inline'
+    response.headers['Cache-Control'] = 'private, max-age=86400'
     return response
 
 
@@ -1141,6 +1165,7 @@ def register(app):
     app.add_url_rule('/lead-phone-check', 'lead_phone_check', lead_phone_check)
     app.add_url_rule('/selfie', 'selfie', selfie)
     app.add_url_rule('/brand-image', 'brand_image', brand_image)
+    app.add_url_rule('/vehicle-image', 'vehicle_image', vehicle_image)
     app.add_url_rule('/avatar', 'avatar', avatar)
     app.add_url_rule('/workflow-file', 'workflow_file', workflow_file)
     app.add_url_rule('/quotations-export', 'quotations_export', quotations_export)

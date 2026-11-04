@@ -145,6 +145,17 @@ if(qtForm&&(qtForm.hasAttribute('data-edit')||qtForm.hasAttribute('data-prefill'
   dialog.querySelectorAll('[data-qt-close]').forEach(item=>item.addEventListener('click',()=>dialog.close()));
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
  });
+ const dl=document.getElementById('qt-delivery-dialog');
+ if(dl){
+  const company=dl.querySelector('[data-dl-company]'),box=dl.querySelector('[data-dl-number]'),num=box.querySelector('input'),pick=company.querySelector('select');
+  const sync=()=>{
+   const other=dl.querySelector('input[name=vehicle_type]:checked').value==='other';
+   box.hidden=!other;company.hidden=other;
+   num.required=other;if(pick)pick.required=!other;
+  };
+  dl.querySelectorAll('input[name=vehicle_type]').forEach(r=>r.addEventListener('change',sync));
+  sync();
+ }
  const sched=document.getElementById('qt-schedule-dialog');
  if(sched){
   const form=sched.querySelector('[data-qt-schedule-form]'),day=form.elements.survey_date,clock=form.elements.survey_time,error=form.querySelector('[data-qt-schedule-error]');

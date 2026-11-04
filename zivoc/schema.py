@@ -221,6 +221,24 @@ def approval_ensure():
     db.q("INSERT IGNORE INTO wf_meta(meta_key,meta_value) VALUES ('order_approval_v1','1')")
 
 
+def delivery_ensure():
+    db.q(
+        'CREATE TABLE IF NOT EXISTS vehicles (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(150) NOT NULL, brand VARCHAR(100) NOT NULL, '
+        'image VARCHAR(190) NULL, mfg_year SMALLINT NOT NULL, fitness_expiry DATE NOT NULL, insurance_date DATE NOT NULL, insurance_expiry DATE NOT NULL, '
+        'vehicle_number VARCHAR(20) NOT NULL UNIQUE, created_by INT NOT NULL, updated_by INT NULL, '
+        'created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP NULL)'
+    )
+    db.q(
+        'CREATE TABLE IF NOT EXISTS delivery_schedules (id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, delivery_date DATE NOT NULL, '
+        "vehicle_type VARCHAR(10) NOT NULL DEFAULT 'company', vehicle_number VARCHAR(20) NOT NULL DEFAULT '', created_by INT NOT NULL, "
+        'created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY delivery_order (order_id), KEY delivery_date (delivery_date))'
+    )
+    columns = {'vehicle_id': 'INT NULL', 'rescheduled_by': 'INT NULL', 'rescheduled_at': 'DATETIME NULL'}
+    for column, definition in columns.items():
+        if not db.one("SHOW COLUMNS FROM delivery_schedules LIKE '%s'" % column):
+            db.q('ALTER TABLE delivery_schedules ADD COLUMN `%s` %s' % (column, definition))
+
+
 def ensure_all():
 
     if _ready['done']:
@@ -244,5 +262,6 @@ def ensure_all():
         notify_ensure()
         stock_ensure()
         approval_ensure()
+        delivery_ensure()
 
         _ready['done'] = True

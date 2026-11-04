@@ -45,6 +45,7 @@ STORAGE_DIR = Path(_env('ZIVOC_STORAGE_DIR', str(BASE_DIR / 'storage')))
 SELFIE_DIR = STORAGE_DIR / 'selfies'
 WORKFLOW_DIR = STORAGE_DIR / 'workflow'
 BRAND_DIR = STORAGE_DIR / 'brands'
+VEHICLE_DIR = STORAGE_DIR / 'vehicles'
 AVATAR_DIR = STORAGE_DIR / 'avatars'
 SESSION_DIR = STORAGE_DIR / 'sessions'
 

@@ -16,6 +16,8 @@ from .team import sync_team
 from .deletion import deletion_action
 from .doorhandles import dh_action
 from .quotations import qt_action
+from .delivery import delivery_action
+from .vehicles import vehicle_action
 from .stocks import FILTER_KEYS, stock_action
 from .uploads import image_info, read_upload
 from .workflow import wf_action, wf_production_gate, wf_survey
@@ -23,7 +25,7 @@ from .workflow import wf_action, wf_production_gate, wf_survey
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 SAVE_FORM_ACTIONS = ('wf_survey', 'wf_quote', 'qt_create', 'qt_update', 'lead', 'lead_update')
 PAGES = ('home', 'leads', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'calendar',
-         'salary', 'checkout', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks')
+         'salary', 'checkout', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'delivery', 'vehicles')
 MONTH_RE = re.compile(r'^20[0-9]{2}-(0[1-9]|1[0-2])$')
 
 
@@ -319,7 +321,7 @@ def _dispatch(action, u):
         raise AppError('Please sign in.')
     if u['role'] == 'freelancer' and action in ('attendance', 'leave_request', 'workdays'):
         raise AppError('Attendance is not available for freelancers.')
-    if deletion_action(action, u) or qt_action(action, u) or dh_action(action, u) or stock_action(action, u) or wf_action(action, u) or hr_action(action, u):
+    if deletion_action(action, u) or qt_action(action, u) or dh_action(action, u) or stock_action(action, u) or wf_action(action, u) or hr_action(action, u) or delivery_action(action, u) or vehicle_action(action, u):
         session['flash'] = 'Saved successfully.'
         return
     if action == 'logout':
@@ -371,9 +373,12 @@ def handle_post():
     to_list = session.pop('quote_to_list', None)
     created = session.pop('quote_created_order', None)
     go_orders = session.pop('go_orders', None)
+    go_delivery = session.pop('go_delivery', None)
     back_to_order = session.pop('back_to_order', None)
     if back_to_order and 'error' not in session:
         return redirect_response('/?page=quotation_create&id=%d&view=order' % int(back_to_order))
+    if go_delivery and 'error' not in session:
+        return redirect_response('/?page=delivery')
     if go_orders and 'error' not in session:
         return redirect_response('/?page=orders')
     if to_list and 'error' not in session:

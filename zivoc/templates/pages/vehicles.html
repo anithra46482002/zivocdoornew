@@ -1,0 +1,19 @@
+<div class="page-heading"><div><h1>Vehicle management</h1><p class="muted">{{ vehicles|length }} company vehicle{{ '' if vehicles|length == 1 else 's' }}</p></div><button type="button" class="button" data-vh-add>+ Add vehicle</button></div>
+{% if u['role'] != 'admin' %}<p class="notice">Admin access required.</p>{% else %}
+<section class="card ol-card">
+<div class="table-scroll"><table class="ol-table" id="vehicles-table"><thead><tr><th>Sl No</th><th>Actions</th><th>Image</th><th>Vehicle name</th><th>Brand</th><th>Vehicle number</th><th>Mfg year</th><th>Fitness expiry</th><th>Insurance date</th><th>Insurance expiry</th><th>Added by</th><th>Updated</th></tr></thead>
+<tbody>{% for v in vehicles %}<tr class="ol-main"><td>{{ loop.index }}</td><td class="ol-actions"><button type="button" class="ol-icon ol-primary" title="Edit vehicle" aria-label="Edit vehicle" data-vh-edit data-id="{{ v['id'] }}" data-name="{{ v['name'] }}" data-brand="{{ v['brand'] }}" data-number="{{ v['vehicle_number'] }}" data-year="{{ v['mfg_year'] }}" data-fitness="{{ v['fitness_expiry'] }}" data-ins-date="{{ v['insurance_date'] }}" data-ins-exp="{{ v['insurance_expiry'] }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button></td><td>{% if v['image'] %}<img class="vh-thumb" src="/vehicle-image?id={{ v['id'] }}" alt="{{ v['name'] }}">{% else %}—{% endif %}</td><td class="ol-left"><strong>{{ v['name'] }}</strong></td><td>{{ v['brand'] }}</td><td><span class="ol-no">{{ v['vehicle_number'] }}</span></td><td>{{ v['mfg_year'] }}</td><td class="vh-{{ v['fitness_expiry_state'] }}">{{ php_date('d-m-Y', v['fitness_expiry']) }}{% if v['fitness_expiry_state'] == 'bad' %}<br><small>Expired</small>{% endif %}</td><td>{{ php_date('d-m-Y', v['insurance_date']) }}</td><td class="vh-{{ v['insurance_expiry_state'] }}">{{ php_date('d-m-Y', v['insurance_expiry']) }}{% if v['insurance_expiry_state'] == 'bad' %}<br><small>Expired</small>{% endif %}</td><td>{{ v['creator'] or '' }}</td><td>{% if v['updated_at'] %}{{ php_date('d-m-Y h:i a', v['updated_at']) }}<br><small>{{ v['editor'] or '' }}</small>{% else %}—{% endif %}</td></tr>{% else %}<tr><td colspan="12" class="muted">No vehicles added yet.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<dialog class="qt-dialog qt-blur-dialog vh-dialog" id="vh-dialog" aria-labelledby="vh-title">
+{{ start_form('vehicle_save', 'qt-dialog-form', true) }}<input type="hidden" name="vehicle_id" value="">
+<div class="qt-dialog-head"><h3 id="vh-title" data-vh-title>Add vehicle</h3><button type="button" class="qt-dialog-x" data-qt-close aria-label="Close">&#10005;</button></div>
+<label>Vehicle name<input name="name" maxlength="150" required></label>
+<label>Brand<input name="brand" maxlength="100" required></label>
+<label>Vehicle number<input name="vehicle_number" maxlength="20" placeholder="e.g. KL 07 AB 1234" required></label>
+<label>Manufacturing year<input type="number" name="mfg_year" min="1980" max="2100" step="1" required></label>
+<label>Fitness certificate expiry date<input type="date" name="fitness_expiry" required></label>
+<div class="qt-dialog-grid"><label>Insurance date<input type="date" name="insurance_date" required></label><label>Insurance expiry date<input type="date" name="insurance_expiry" required></label></div>
+<label>Vehicle image<input type="file" name="image" accept="image/jpeg,image/png,image/webp"><small class="muted" data-vh-imgnote hidden>Leave empty to keep the current image.</small></label>
+<div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">Save vehicle</button></div>
+</form></dialog>
+{% endif %}
