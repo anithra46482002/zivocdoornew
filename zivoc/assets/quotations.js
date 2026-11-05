@@ -145,6 +145,14 @@ if(qtForm&&(qtForm.hasAttribute('data-edit')||qtForm.hasAttribute('data-prefill'
   dialog.querySelectorAll('[data-qt-close]').forEach(item=>item.addEventListener('click',()=>dialog.close()));
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
  });
+ const convertDialog=document.getElementById('qt-convert-dialog');
+ if(convertDialog&&qtForm){
+  const convertForm=convertDialog.querySelector('form'),convertError=convertDialog.querySelector('[data-qt-convert-error]');
+  convertForm.addEventListener('submit',event=>{
+   const missing=['address1','postal_code','post_office','state','district'].filter(name=>{const field=qtForm.elements[name];return !field||!String(field.value||'').trim();});
+   if(missing.length){event.preventDefault();convertError.textContent='Fill address 1, postal code, post office, state and district, save the quotation, then convert.';convertError.hidden=false;}
+  });
+ }
  const dl=document.getElementById('qt-delivery-dialog');
  if(dl){
   const company=dl.querySelector('[data-dl-company]'),box=dl.querySelector('[data-dl-number]'),num=box.querySelector('input'),pick=company.querySelector('select');

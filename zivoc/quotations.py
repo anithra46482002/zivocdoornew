@@ -153,8 +153,7 @@ def qt_action(action, u):
     address = (val('address1', 500) + '\n' + val('address2', 500)).strip()
     if address == '':
         address = lead['address'] if lead else ''
-    if address == '':
-        raise AppError('Customer address is required.')
+
     data = post()
     raw = data.get('qt_items', {})
     if not isinstance(raw, dict) or not raw or len(raw) > 100:
@@ -309,7 +308,7 @@ def qt_edit_data(u, oid):
         'customer_type': details.get('customer_type') or ('existing' if order['lead_id'] else 'new'),
         'lead_id': order['lead_id'] or '', 'quote_date': str(quote['quote_date']), 'customer': order['customer'], 'phone': order['phone'],
         'address1': address1, 'address2': details.get('address2', ''), 'postal_code': details.get('postal_code', ''),
-        'post_office': details.get('post_office', ''), 'state': details.get('state', ''), 'district': details.get('district', ''),
+        'post_office': details.get('post_office', ''), 'state': details.get('state') or 'Kerala', 'district': details.get('district', ''),
         'end_customer': details.get('end_customer', ''), 'remark': details.get('remark', ''), 'contact_date': details.get('contact_date', ''),
         'discount': quote['discount'], 'tax_rate': quote['tax_rate'], 'installation': quote['installation'], 'transport': quote['transport'],
         'additional': quote['additional'], 'valid_until': str(quote['valid_until']), 'payment_terms': quote['payment_terms'] or '',
@@ -346,11 +345,9 @@ def _qt_update(u):
     kind = required('customer_type', 15)
     if kind not in CUSTOMER_TYPES:
         raise AppError('Choose a customer type.')
-    name = required('customer', 150)
-    phone = required('phone', 30)
+    name = order['customer']
+    phone = order['phone']
     address = (val('address1', 500) + '\n' + val('address2', 500)).strip()
-    if address == '':
-        raise AppError('Customer address is required.')
     data = post()
     raw = data.get('qt_items', {})
     if not isinstance(raw, dict) or not raw or len(raw) > 100:
@@ -462,6 +459,14 @@ def _qt_convert(u):
     if not quote:
         raise AppError('Quotation unavailable.')
     _qt_locked(order, quote)
+    details = _json_dict(quote['customer_details'])
+    if not details.get('state'):
+        details['state'] = 'Kerala'
+    if not details.get('address1'):
+        details['address1'] = (order['address'] or '').split('\n')[0].strip()
+    if any(not str(details.get(k) or '').strip() for k in ('address1', 'postal_code', 'post_office', 'state', 'district')):
+        raise AppError('Address 1, postal code, post office, state and district are required to convert to an order. Fill them in and save the quotation first.')
+    db.q('UPDATE wf_quotations SET customer_details=%s WHERE id=%s', [json.dumps(details), quote['id']])
     survey = wf_survey(oid)
     covered = {int(r['order_item_id']) for r in db.rows('SELECT order_item_id FROM wf_measurements WHERE order_id=%s AND active=1', [oid])}
     if not _survey_done(survey) or any(int(i['id']) not in covered for i in wf_items(oid)):

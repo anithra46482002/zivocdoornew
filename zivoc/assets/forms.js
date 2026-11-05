@@ -86,7 +86,7 @@ if(partyForm){
   nameField.value=person?person.name:'';phone.value=person?person.phone:'';
   address1.value=person?person.address:'';address2.value=person?person.address2:'';
   postal.value=person?person.postal_code:'';office.value=person?person.post_office:'';
-  state.value=person?person.state:'';setDistrict(person?person.district:'');
+  state.value=person?(person.state||'Kerala'):'Kerala';setDistrict(person?person.district:'');
   if(leadId)leadId.value=person?person.id:'';
   if(salesman){salesman.disabled=!!person;if(person)salesman.value=String(person.salesman_id);}
   lock(!!person);checkPhone();
@@ -97,7 +97,7 @@ if(partyForm){
  }
  function toggle(reset){
   const type=kind();
-  existingWrap.hidden=type!=='existing';franchiseWrap.hidden=type!=='franchise';
+  const editing=partyForm.hasAttribute('data-edit');existingWrap.hidden=editing||type!=='existing';franchiseWrap.hidden=editing||type!=='franchise';
   mobileWrap.classList.toggle('zf-c6',type==='new');mobileWrap.classList.toggle('zf-c3',type!=='new');
   if(reset){existing.value='';franchise.value='';fill(null);}
   existing.required=type==='existing'&&!!leadId;franchise.required=type==='franchise'&&!!leadId;
