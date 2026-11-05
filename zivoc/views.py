@@ -980,10 +980,10 @@ def quotations_export():
     buffer = io.StringIO()
     buffer.write('\ufeff')
     writer = csv.writer(buffer)
-    writer.writerow(['Voucher', 'Customer', 'Phone', 'Status', 'Contact Date', 'Quantity', 'Subtotal', 'Discount', 'Grand Total', 'Date', 'Updated'])
+    writer.writerow(['Voucher', 'Customer', 'Created By', 'Phone', 'Status', 'Contact Date', 'Quantity', 'Subtotal', 'Discount', 'Grand Total', 'Date', 'Updated'])
     for q in listing:
         meta = json_obj(q.get('customer_details'))
-        row = [wf_quote_number(q), q['customer'], q['phone'], wf_quote_status(q), meta.get('contact_date', ''), q['total_quantity'], q['subtotal'],
+        row = [wf_quote_number(q), q['customer'], q['created_by_name'] or '', q['phone'], wf_quote_status(q), meta.get('contact_date', ''), q['total_quantity'], q['subtotal'],
                q['discount'], q['grand_total'], q['quote_date'], q['updated_at']]
         row = [("'" + str(cell)) if re.match(r'^[=+@\-\t\r\n]', str(cell)) else cell for cell in row]
         writer.writerow(row)

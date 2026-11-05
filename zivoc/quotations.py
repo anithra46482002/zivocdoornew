@@ -261,7 +261,7 @@ def qt_listing(data, u):
     where, params = qt_filter(data, u)
     return db.rows(
         'SELECT q.*,o.customer,o.phone,o.stage,o.id order_number,o.created_at entry_at,l.stage lead_stage,l.status_remark lead_status_remark,'
-        '(SELECT COALESCE(SUM(quantity),0) FROM wf_quotation_items qi WHERE qi.quotation_id=q.id) total_quantity,'
+        '(SELECT cu.name FROM users cu WHERE cu.id=o.salesman_id) created_by_name,(SELECT COALESCE(SUM(quantity),0) FROM wf_quotation_items qi WHERE qi.quotation_id=q.id) total_quantity,'
         '(SELECT status FROM wf_surveys sv WHERE sv.order_id=q.order_id) survey_status,'
         '(SELECT survey_at FROM wf_surveys sv WHERE sv.order_id=q.order_id) survey_at '
         'FROM wf_quotations q JOIN orders o ON o.id=q.order_id LEFT JOIN leads l ON l.id=o.lead_id WHERE ' + where + ' ORDER BY q.quote_date DESC,q.id DESC LIMIT 1000',
