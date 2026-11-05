@@ -10,8 +10,10 @@ from .core import AppError, Redirect, tz, files, filter_int, hash_equals, hash_p
 from .helpers import csrf_token, next_stage, owner, positive, privileged, redirect, require_admin, required, salesman, to_int, user, val, reset_user_cache
 from .hr import hr_action, hr_lock
 from .leads import lead_create, lead_update
+from . import avatars
 from .avatars import avatar_upload
-from .team import sync_team
+from .team import EMPLOYMENT_TYPE_BY_ROLE, create_employee, delete_erp_employee, sync_team
+from .commission import sync_rates
 
 from .deletion import deletion_action
 from .doorhandles import dh_action
@@ -135,9 +137,6 @@ def _stage(u):
             raise AppError('Advance cannot exceed order total.')
     db.q("UPDATE orders SET stage=%s, advance=%s, survey=COALESCE(NULLIF(%s,''),survey) WHERE id=%s", [target, advance, survey, record['id']])
     db.q('INSERT INTO order_history(order_id,actor_id,stage,note) VALUES (%s,%s,%s,%s)', [record['id'], u['id'], target, note])
-    if target == 'production':
-        db.q('INSERT IGNORE INTO commissions(order_id,salesman_id,amount) VALUES (%s,%s,%s)',
-             [record['id'], record['salesman_id'], php_round(float(record['total']) * float(record['commission_rate']) / 100, 2)])
     db.commit()
 
 
@@ -179,43 +178,179 @@ def _user_update(u):
     if not record or record['role'] not in ('salesman', 'freelancer', 'fabricator'):
         raise AppError('Sales member unavailable.')
     scheme_id = to_int(val('commission_scheme_id')) or None
-    rate = 0
-    if scheme_id:
-        scheme = db.one('SELECT id,percentage FROM commission_schemes WHERE id=%s', [scheme_id])
-        if not scheme:
-            raise AppError('Commission scheme unavailable.')
-        rate = scheme['percentage']
-    db.q('UPDATE users SET monthly_target=%s,commission_scheme_id=%s,commission_rate=%s,active=%s WHERE id=%s',
-         [positive('monthly_target', True), scheme_id, rate, 1 if val('active') == '1' else 0, user_id])
+    if record['role'] != 'salesman':
+        scheme_id = None
+    elif scheme_id and not db.one('SELECT id FROM commission_schemes WHERE id=%s AND is_default=0', [scheme_id]):
+        raise AppError('Commission scheme unavailable.')
+    target = positive('monthly_target', True)
+    db.begin()
+    db.q('UPDATE users SET monthly_target=%s,commission_scheme_id=%s,active=%s WHERE id=%s',
+         [target, scheme_id, 1 if val('active') == '1' else 0, user_id])
+    sync_rates()
+    db.commit()
+
+
+def _employee_date(key, label, past_only):
+    text = val(key)
+    if text == '':
+        raise AppError(label + ' is required.')
+    try:
+        parsed = datetime.strptime(text, '%Y-%m-%d')
+    except ValueError:
+        parsed = None
+    if parsed is None or parsed.strftime('%Y-%m-%d') != text or parsed.year < 1900:
+        raise AppError('Enter a valid ' + label.lower() + '.')
+    if past_only and text >= today():
+        raise AppError(label + ' must be in the past.')
+    return text
+
+
+def _employee_create(u):
+    require_admin(u)
+    name = required('name', 120)
+    phone = re.sub(r'[^0-9]', '', required('phone', 30))
+    if len(phone) < 10 or len(phone) > 15:
+        raise AppError('Enter a valid phone number.')
+    email = required('email', 190).lower()
+    if not EMAIL_RE.match(email):
+        raise AppError('Enter a valid email address.')
+    role = val('role')
+    if role not in EMPLOYMENT_TYPE_BY_ROLE:
+        raise AppError('Choose a role.')
+    gender = required('gender', 60)
+    company = required('company', 140)
+    birth = _employee_date('date_of_birth', 'Date of birth', True)
+    joining = _employee_date('date_of_joining', 'Date of joining', False)
+    if db.one('SELECT id FROM users WHERE username=%s', [phone]):
+        raise AppError('An employee with this phone number already exists.')
+    if db.one('SELECT id FROM users WHERE email=%s', [email]):
+        raise AppError('An employee with this email already exists.')
+    code, result = create_employee(name, phone, email, role, gender, birth, joining, company)
+    if result['error']:
+        session['flash'] = 'Employee %s was created in ERP, but the app account could not be synced yet.' % code
+    else:
+        session['flash'] = 'Employee %s added to ERP.' % (code or name)
+
+
+def _user_delete(u):
+    require_admin(u)
+    user_id = to_int(val('id'))
+    record = db.one('SELECT * FROM users WHERE id=%s', [user_id])
+    if not record:
+        raise AppError('User unavailable.')
+    if int(record['id']) == int(u['id']):
+        raise AppError('You cannot delete your own account.')
+    if record['role'] == 'admin' and int(db.one("SELECT COUNT(*) n FROM users WHERE role='admin' AND active=1 AND id<>%s", [user_id])['n']) == 0:
+        raise AppError('The last active administrator cannot be deleted.')
+    delete_erp_employee(str(record.get('employee_id') or '').strip())
+    try:
+        db.begin()
+        db.q('DELETE FROM users WHERE id=%s', [user_id])
+        db.commit()
+    except db.MySQLError:
+        db.rollback()
+        db.q('UPDATE users SET active=0 WHERE id=%s', [user_id])
+        reset_user_cache()
+        session['flash'] = '%s has leads, orders or other history, so the account was disabled and kept for records.' % record['name']
+        return
+    avatars._remove(record.get('avatar'))
+    sync_rates()
+    session['flash'] = '%s was deleted.' % record['name']
+
+
+def _scheme_ranges():
+    raw = post().get('ranges', {})
+    if not isinstance(raw, dict):
+        raise AppError('Invalid quantity ranges.')
+    rows = []
+    for key in sorted(raw, key=lambda k: to_int(k)):
+        row = raw[key]
+        if not isinstance(row, dict):
+            continue
+        low, high, pct = [str(row.get(name, '')).strip() for name in ('min', 'max', 'pct')]
+        if low == '' and high == '' and pct == '':
+            continue
+        if not low.isdigit() or int(low) < 1 or int(low) > 1000000:
+            raise AppError('Enter a valid starting quantity for every range.')
+        if high != '' and (not high.isdigit() or int(high) < int(low) or int(high) > 1000000):
+            raise AppError('The end quantity must be at least the start quantity.')
+        if not is_numeric(pct) or float(pct) < 0 or float(pct) > 100:
+            raise AppError('Range commission must be between 0 and 100.')
+        rows.append((int(low), int(high) if high != '' else None, php_round(float(pct), 2)))
+    rows.sort(key=lambda r: r[0])
+    for index, row in enumerate(rows[1:], 1):
+        previous = rows[index - 1]
+        if previous[1] is None or row[0] < previous[1]:
+            raise AppError('Quantity ranges must not overlap. Leave the end blank only on the last range.')
+    return rows
 
 
 def _commission_scheme(u):
     require_admin(u)
     scheme_id = to_int(val('scheme_id')) or 0
+    existing = db.one('SELECT id,is_default FROM commission_schemes WHERE id=%s', [scheme_id]) if scheme_id else None
+    if scheme_id and not existing:
+        raise AppError('Commission scheme unavailable.')
     name = required('name', 150)
-    percentage = positive('percentage', True)
-    if percentage > 100:
-        raise AppError('Percentage must be between 0 and 100.')
+    kind = val('type')
+    if kind not in ('fixed', 'range'):
+        raise AppError('Choose a commission type.')
     if db.one('SELECT id FROM commission_schemes WHERE LOWER(name)=LOWER(%s) AND id<>%s', [name, scheme_id]):
         raise AppError('A commission scheme with this name already exists.')
-    if scheme_id:
-        if not db.one('SELECT id FROM commission_schemes WHERE id=%s', [scheme_id]):
-            raise AppError('Commission scheme unavailable.')
-        db.q('UPDATE commission_schemes SET name=%s,percentage=%s WHERE id=%s', [name, percentage, scheme_id])
-        db.q('UPDATE users SET commission_rate=%s WHERE commission_scheme_id=%s', [percentage, scheme_id])
+    percentage = 0
+    ranges = []
+    if kind == 'fixed':
+        percentage = positive('percentage', True)
+        if percentage > 100:
+            raise AppError('Percentage must be between 0 and 100.')
     else:
-        db.q('INSERT INTO commission_schemes(name,percentage,created_by) VALUES (%s,%s,%s)', [name, percentage, u['id']])
+        ranges = _scheme_ranges()
+        if not ranges:
+            raise AppError('Add at least one quantity range.')
+    is_default = bool(existing and int(existing['is_default']))
+    active = 1 if is_default or val('active') == '1' else 0
+    db.begin()
+    if scheme_id:
+        db.q('UPDATE commission_schemes SET name=%s,type=%s,percentage=%s,active=%s WHERE id=%s', [name, kind, percentage, active, scheme_id])
+    else:
+        db.q('INSERT INTO commission_schemes(name,type,percentage,active,created_by) VALUES (%s,%s,%s,%s,%s)', [name, kind, percentage, active, u['id']])
+        scheme_id = int(db.insert_id())
+    db.q('DELETE FROM commission_scheme_ranges WHERE scheme_id=%s', [scheme_id])
+    for low, high, pct in ranges:
+        db.q('INSERT INTO commission_scheme_ranges(scheme_id,min_qty,max_qty,percentage) VALUES (%s,%s,%s,%s)', [scheme_id, low, high, pct])
+    sync_rates()
+    db.commit()
 
 
 def _commission_scheme_delete(u):
     require_admin(u)
     scheme_id = to_int(val('scheme_id'))
-    if not db.one('SELECT id FROM commission_schemes WHERE id=%s', [scheme_id]):
+    scheme = db.one('SELECT id,is_default FROM commission_schemes WHERE id=%s', [scheme_id])
+    if not scheme:
         raise AppError('Commission scheme unavailable.')
+    if int(scheme['is_default']):
+        raise AppError('The default commission scheme cannot be deleted.')
     used = int(db.one('SELECT COUNT(*) n FROM users WHERE commission_scheme_id=%s', [scheme_id])['n'])
     if used:
         raise AppError('This scheme is assigned to %d team member(s). Reassign them first.' % used)
+    db.begin()
+    db.q('DELETE FROM commission_scheme_ranges WHERE scheme_id=%s', [scheme_id])
     db.q('DELETE FROM commission_schemes WHERE id=%s', [scheme_id])
+    db.commit()
+
+
+def _commission_assign(u):
+    require_admin(u)
+    user_id = to_int(val('user_id'))
+    if not db.one("SELECT id FROM users WHERE id=%s AND role='salesman'", [user_id]):
+        raise AppError('Only salesmen can be assigned a commission scheme.')
+    scheme_id = to_int(val('commission_scheme_id')) or None
+    if scheme_id and not db.one('SELECT id FROM commission_schemes WHERE id=%s AND is_default=0', [scheme_id]):
+        raise AppError('Commission scheme unavailable.')
+    db.begin()
+    db.q('UPDATE users SET commission_scheme_id=%s WHERE id=%s', [scheme_id, user_id])
+    sync_rates()
+    db.commit()
 
 
 def _paid(u):
@@ -278,10 +413,13 @@ SIMPLE_ACTIONS = {
     'stage': _stage,
     'reminder': _reminder,
     'team_sync': _team_sync,
+    'employee_create': _employee_create,
+    'user_delete': _user_delete,
     'user_update': _user_update,
     'avatar_upload': avatar_upload,
     'commission_scheme': _commission_scheme,
     'commission_scheme_delete': _commission_scheme_delete,
+    'commission_assign': _commission_assign,
     'paid': _paid,
     'password': _password,
     'attendance': _attendance,

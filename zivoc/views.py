@@ -19,7 +19,8 @@ from .hr import hr_advance_total, hr_attendance, hr_employee, hr_month, hr_workd
 from .leads import lead_form_values, lead_listing, party_people, phone_owner
 from .avatars import refresh as avatar_refresh
 from .stocks import context as stock_context
-from .team import sync_team
+from .team import ROLE_CHOICES, employee_options, sync_team
+from .commission import default_scheme, page_context as commission_page_context, team_schemes
 
 from .quotations import qt_edit_data, qt_failed_form, qt_listing, qt_quote_rows
 from .delivery import ctx_delivery, delivery_dialog_ctx
@@ -534,8 +535,8 @@ def ctx_commissions(u, all_access):
 
 def ctx_team(u=None):
     sync = sync_team(force=False) if u and u['role'] == 'admin' else None
-    return {'sync': sync, 'team': db.rows('SELECT id,name,username,email,role,monthly_target,commission_rate,commission_scheme_id,active,avatar FROM users ORDER BY id DESC'),
-            'schemes': db.rows('SELECT id,name,percentage FROM commission_schemes ORDER BY name')}
+    return {'sync': sync, 'team': db.rows('SELECT id,name,username,email,role,monthly_target,commission_rate,commission_scheme_id,active,avatar FROM users WHERE role IN (%s,%s,%s,%s,%s) ORDER BY id DESC', ['salesman', 'freelancer', 'admin', 'fabricator', 'finance']),
+            'schemes': team_schemes(), 'default_scheme': default_scheme(), 'role_choices': ROLE_CHOICES, 'erp_options': employee_options(), 'today': today()}
 
 
 
@@ -737,7 +738,7 @@ def build_context(u, page):
     elif page == 'commissions':
         ctx.update(ctx_commissions(u, all_access))
     elif page == 'commission_schemes':
-        ctx.update({'schemes': db.rows('SELECT s.*,(SELECT COUNT(*) FROM users x WHERE x.commission_scheme_id=s.id) members FROM commission_schemes s ORDER BY s.name')})
+        ctx.update(commission_page_context(request.args))
     elif page == 'leaderboard':
         ctx.update(ctx_leaderboard(u))
     elif page == 'team':

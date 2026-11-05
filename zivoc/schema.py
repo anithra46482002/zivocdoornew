@@ -163,6 +163,41 @@ def commission_ensure():
     db.q("INSERT IGNORE INTO wf_meta(meta_key,meta_value) VALUES ('commission_schemes_v1','1')")
 
 
+def commission_v2_ensure():
+    if db.one("SELECT meta_value FROM wf_meta WHERE meta_key='commission_v2'"):
+        return
+    columns = {
+        'type': "VARCHAR(10) NOT NULL DEFAULT 'fixed'",
+        'is_default': 'TINYINT(1) NOT NULL DEFAULT 0',
+        'active': 'TINYINT(1) NOT NULL DEFAULT 1',
+    }
+    for column, definition in columns.items():
+        if not db.one("SHOW COLUMNS FROM commission_schemes LIKE '%s'" % column):
+            db.q('ALTER TABLE commission_schemes ADD COLUMN `%s` %s' % (column, definition))
+    db.q(
+        'CREATE TABLE IF NOT EXISTS commission_scheme_ranges (id INT AUTO_INCREMENT PRIMARY KEY, scheme_id INT NOT NULL, min_qty INT NOT NULL, '
+        'max_qty INT NULL, percentage DECIMAL(5,2) NOT NULL DEFAULT 0.00, KEY scheme_ranges_scheme (scheme_id))'
+    )
+    db.q(
+        'CREATE TABLE IF NOT EXISTS invoices (id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, invoice_no VARCHAR(30) NOT NULL, '
+        'quantity INT NOT NULL DEFAULT 0, subtotal DECIMAL(12,2) NOT NULL, discount DECIMAL(12,2) NOT NULL DEFAULT 0, grand_total DECIMAL(12,2) NOT NULL, '
+        'commission_amount DECIMAL(12,2) NOT NULL DEFAULT 0, created_by INT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, '
+        'UNIQUE KEY invoice_order (order_id))'
+    )
+    extra = {'created_at': 'TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP', 'invoice_id': 'INT NULL', 'rate': 'DECIMAL(5,2) NULL', 'quantity': 'INT NULL'}
+    for column, definition in extra.items():
+        if not db.one("SHOW COLUMNS FROM commissions LIKE '%s'" % column):
+            db.q('ALTER TABLE commissions ADD COLUMN `%s` %s' % (column, definition))
+            if column == 'created_at':
+                db.q('UPDATE commissions c JOIN orders o ON o.id=c.order_id SET c.created_at=o.created_at')
+    if not db.one('SELECT id FROM commission_schemes WHERE is_default=1'):
+        db.q("INSERT INTO commission_schemes(name,type,percentage,is_default,active) VALUES ('Default Commission','fixed',0,1,1) "
+             'ON DUPLICATE KEY UPDATE is_default=1,active=1')
+    from .commission import sync_rates
+    sync_rates()
+    db.q("INSERT IGNORE INTO wf_meta(meta_key,meta_value) VALUES ('commission_v2','1')")
+
+
 def avatar_ensure():
     if not db.one("SHOW COLUMNS FROM users LIKE 'avatar'"):
         db.q('ALTER TABLE users ADD COLUMN avatar VARCHAR(80) NULL')
@@ -256,6 +291,7 @@ def ensure_all():
         lead_gst_ensure()
         team_ensure()
         commission_ensure()
+        commission_v2_ensure()
         avatar_ensure()
         survey_view_ensure()
         deletion_ensure()

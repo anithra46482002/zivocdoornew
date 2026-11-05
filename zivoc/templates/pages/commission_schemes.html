@@ -1,6 +1,53 @@
-<div class="page-heading"><div><h1>Commission management</h1></div></div>
+<div class="page-heading"><div><h1>Commission Management</h1></div></div>
 {% if u['role'] != 'admin' %}<p class="notice">Admin access required.</p>
 {% else %}
-<div class="split"><section class="card"><h2>Commission schemes</h2>{% for sc in schemes %}<article class="record">{{ start_form('commission_scheme') }}<input type="hidden" name="scheme_id" value="{{ sc['id'] }}"><div class="form-grid">{{ field('Scheme name', 'name', 'text', sc['name']) }}{{ field('Percentage (%)', 'percentage', 'number', '%g' % (sc['percentage']|float)) }}</div><p class="muted">{{ sc['members'] }} team member(s) assigned</p>{{ submit('Update scheme') }}{{ start_form('commission_scheme_delete') }}<input type="hidden" name="scheme_id" value="{{ sc['id'] }}"><button type="submit" class="sv-secondary">Delete scheme</button></form></article>{% else %}{{ empty_state('No commission schemes yet.') }}{% endfor %}</section>
-<section class="card"><h2>Add commission scheme</h2>{{ start_form('commission_scheme') }}<input type="hidden" name="scheme_id" value="0">{{ field('Scheme name', 'name') }}{{ field('Percentage (%)', 'percentage', 'number', '') }}{{ submit('Save scheme') }}</section></div>
+{% set f = cm_form %}{% set st = cm_stats %}
+<div class="cm-layout"><div class="cm-main">
+<div class="cm-stats">
+<div class="cm-stat cm-s1"><span class="cm-sico">{{ icon('products') }}</span><div><small>Total Schemes</small><strong>{{ st['total'] }}</strong></div></div>
+<div class="cm-stat cm-s2"><span class="cm-sico">{{ icon('home') }}</span><div><small>Active Schemes</small><strong>{{ st['active'] }}</strong></div></div>
+<div class="cm-stat cm-s3"><span class="cm-sico">{{ icon('leads') }}</span><div><small>Team Members</small><strong>{{ st['members'] }}</strong></div></div>
+<div class="cm-stat cm-s4"><span class="cm-sico">{{ icon('chart') }}</span><div><small>Total Commission (This Month)</small><strong>{{ money(st['month']) }}</strong></div></div>
+</div>
+<div class="ld-tabs" role="tablist"><a class="ld-tab{{ ' active' if cm_tab == 'schemes' else '' }}" role="tab" aria-selected="{{ 'true' if cm_tab == 'schemes' else 'false' }}" href="?page=commission_schemes">{{ icon('wallet') }}Commission Schemes</a><a class="ld-tab{{ ' active' if cm_tab == 'assign' else '' }}" role="tab" aria-selected="{{ 'true' if cm_tab == 'assign' else 'false' }}" href="?page=commission_schemes&tab=assign">{{ icon('leads') }}Assign Members</a><a class="ld-tab{{ ' active' if cm_tab == 'reports' else '' }}" role="tab" aria-selected="{{ 'true' if cm_tab == 'reports' else 'false' }}" href="?page=commission_schemes&tab=reports">{{ icon('chart') }}Commission Reports</a></div>
+{% if cm_tab == 'schemes' %}
+<section class="card cm-card"><div class="cm-bar"><div><h2>Commission Schemes</h2><p class="muted">Manage all commission schemes for your organization.</p></div><form method="get" class="cm-search"><input type="hidden" name="page" value="commission_schemes"><input type="search" name="q" value="{{ cm_search }}" placeholder="Search scheme..." aria-label="Search scheme"></form><a class="cm-add" href="?page=commission_schemes#cm-form">+ Add Scheme</a></div>
+<div class="table-scroll"><table class="cm-table"><thead><tr><th>Scheme Name</th><th>Type</th><th>Details</th><th>Members</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+{% for s in cm_rows %}<tr><td><strong>{{ s['name'] }}</strong>{% if s['is_default'] %} <span class="cm-badge cm-def">Default</span>{% endif %}</td><td><span class="cm-badge {{ 'cm-fixed' if s['type'] == 'fixed' else 'cm-range' }}">{{ 'Fixed %' if s['type'] == 'fixed' else 'Quantity Range' }}</span></td><td>{{ s['detail'] }}{% if s['more'] %} <span class="cm-more">+{{ s['more'] }} more</span>{% endif %}</td><td>{{ s['members'] }}{% if s['is_default'] %} <small class="muted">(all unassigned)</small>{% endif %}</td><td><span class="cm-badge {{ 'cm-on' if s['active'] else 'cm-off' }}">{{ 'Active' if s['active'] else 'Inactive' }}</span></td><td class="cm-actions"><a class="cm-ib" href="?page=commission_schemes&edit={{ s['id'] }}#cm-form" aria-label="Edit {{ s['name'] }}" title="Edit">{{ icon('edit') }}</a>{% if not s['is_default'] %}{{ start_form('commission_scheme_delete', 'cm-inline') }}<input type="hidden" name="scheme_id" value="{{ s['id'] }}"><button type="submit" class="cm-ib cm-del" aria-label="Delete {{ s['name'] }}" title="Delete" data-confirm="Delete this scheme?">&#128465;</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">No commission schemes found.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="cm-foot"><span class="muted">Showing {{ (cm_start + 1) if cm_total else 0 }} &ndash; {{ cm_start + cm_rows|length }} of {{ cm_total }} schemes</span><span class="cm-pager">{% for n in range(1, cm_pages + 1) %}<a class="{{ 'on' if n == cm_page else '' }}" href="?page=commission_schemes&p={{ n }}{{ ('&q=' ~ cm_search|urlencode) if cm_search else '' }}">{{ n }}</a>{% endfor %}</span></div></section>
+{% elif cm_tab == 'assign' %}
+<section class="card cm-card"><div class="cm-bar"><div><h2>Assign Members</h2><p class="muted">Salesmen use the default scheme ({{ cm_default['name'] if cm_default else 'None' }}) unless assigned another. Freelancers do not earn commission.</p></div></div>
+<div class="table-scroll"><table class="cm-table"><thead><tr><th>Salesman</th><th>Current scheme</th><th>Assign scheme</th></tr></thead><tbody>
+{% for m in cm_salesmen %}<tr><td><strong>{{ m['name'] }}</strong><br><small class="muted">{{ m['username'] or m['email'] }}</small></td><td>{{ m['effective_name'] }}</td><td>{{ start_form('commission_assign', 'cm-assign') }}<input type="hidden" name="user_id" value="{{ m['id'] }}"><select name="commission_scheme_id" aria-label="Scheme for {{ m['name'] }}"><option value="">Default scheme</option>{% for sc in cm_options %}{% if sc['active'] or sc['id'] == m['commission_scheme_id'] %}<option value="{{ sc['id'] }}" {{ 'selected' if sc['id'] == m['commission_scheme_id'] else '' }}>{{ sc['name'] }}</option>{% endif %}{% endfor %}</select><button type="submit">Save</button></form></td></tr>
+{% else %}<tr><td colspan="3" class="muted">No salesmen yet.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% else %}
+<section class="card cm-card"><div class="cm-bar"><div><h2>Commission Reports</h2><p class="muted">Commission is created when an admin issues an invoice.</p></div></div>
+<div class="table-scroll"><table class="cm-table"><thead><tr><th>Salesman</th><th>Invoices</th><th>Total commission</th><th>Pending payout</th></tr></thead><tbody>
+{% for r in cm_reports['summary'] %}<tr><td><strong>{{ r['name'] }}</strong></td><td>{{ r['orders'] }}</td><td>{{ money(r['total']) }}</td><td>{{ money(r['pending']) }}</td></tr>{% else %}<tr><td colspan="4" class="muted">No data.</td></tr>{% endfor %}
+</tbody></table></div>
+<h3 class="cm-sub">Recent commissions</h3>
+<div class="table-scroll"><table class="cm-table"><thead><tr><th>Invoice</th><th>Order</th><th>Salesman</th><th>Items</th><th>Subtotal</th><th>Rate</th><th>Discount</th><th>Commission</th></tr></thead><tbody>
+{% for r in cm_reports['recent'] %}<tr><td>{{ r['invoice_no'] or '-' }}</td><td><a href="?page=order&id={{ r['order_id'] }}">#{{ '%04d' % r['order_id'] }}</a> {{ r['customer'] }}</td><td>{{ r['name'] }}</td><td>{{ r['quantity'] if r['quantity'] is not none else '-' }}</td><td>{{ money(r['subtotal']) if r['subtotal'] is not none else '-' }}</td><td>{{ ('%g' % r['rate'] ~ '%') if r['rate'] is not none else '-' }}</td><td>{{ money(r['discount']) if r['discount'] is not none else '-' }}</td><td><strong>{{ money(r['amount']) }}</strong></td></tr>{% else %}<tr><td colspan="8" class="muted">No commissions yet.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endif %}
+</div>
+<aside class="card cm-panel" id="cm-form">
+{{ start_form('commission_scheme', 'cm-form-el') }}<input type="hidden" name="scheme_id" value="{{ f['id'] }}">
+<div class="cm-phead"><span class="cm-hico">+</span><div><h2>{{ 'Edit Commission Scheme' if f['id'] else 'Create Commission Scheme' }}</h2><p class="muted">Define commission rules for your team.</p></div></div>
+<label>Scheme Name <span class="cm-req">*</span><input name="name" value="{{ f['name'] }}" placeholder="e.g. Sales Commission" maxlength="150" required></label>
+<p class="cm-lbl">Commission Type <span class="cm-req">*</span></p>
+<div class="cm-types"><label class="cm-type"><input type="radio" name="type" value="fixed" {{ 'checked' if f['type'] == 'fixed' else '' }}><span><strong>Fixed Percentage</strong><small>Same commission % for all orders</small></span></label><label class="cm-type"><input type="radio" name="type" value="range" {{ 'checked' if f['type'] == 'range' else '' }}><span><strong>Quantity Range</strong><small>Different % for different item quantities</small></span></label></div>
+<div class="cm-fixed-box" data-cm-fixed {{ 'hidden' if f['type'] == 'range' else '' }}><label>Commission (%)<input name="percentage" type="number" min="0" max="100" step="0.01" value="{{ f['percentage'] }}" placeholder="e.g. 5"></label></div>
+<div class="cm-range-box" data-cm-range {{ 'hidden' if f['type'] == 'fixed' else '' }}><p class="cm-lbl">Quantity Ranges</p><p class="muted">Set commission % by total items in the quotation. Leave the last "to" blank for no upper limit.</p>
+<div class="cm-ranges" data-cm-rows>{% for r in f['ranges'] %}<div class="cm-row"><input type="number" min="1" name="ranges[{{ loop.index0 }}][min]" value="{{ r['min_qty'] }}" aria-label="From quantity"><span>to</span><input type="number" min="1" name="ranges[{{ loop.index0 }}][max]" value="{{ r['max_qty'] }}" aria-label="To quantity"><input type="number" min="0" max="100" step="0.01" name="ranges[{{ loop.index0 }}][pct]" value="{{ r['percentage'] }}" aria-label="Commission percent" placeholder="%"><button type="button" class="cm-ib cm-del" data-cm-remove aria-label="Remove range">&times;</button></div>{% endfor %}</div>
+<button type="button" class="cm-addrange" data-cm-add>+ Add Range</button></div>
+<div class="cm-statusrow"><span class="cm-lbl">Status</span><label class="cm-switch"><input type="checkbox" name="active" value="1" {{ 'checked' if f['active'] else '' }} {{ 'disabled' if f['is_default'] else '' }}><span class="cm-track" aria-hidden="true"></span><span class="cm-switch-text">Active</span></label></div>
+{% if f['is_default'] %}<p class="muted">This is the default scheme. It applies to every salesman without another scheme and always stays active.</p>{% endif %}
+<div class="cm-pfoot"><a class="cm-cancel" href="?page=commission_schemes">Cancel</a><button type="submit" class="cm-save">Save Scheme</button></div>
+</form>
+<template id="cm-row-tpl"><div class="cm-row"><input type="number" min="1" name="ranges[__][min]" aria-label="From quantity"><span>to</span><input type="number" min="1" name="ranges[__][max]" aria-label="To quantity"><input type="number" min="0" max="100" step="0.01" name="ranges[__][pct]" aria-label="Commission percent" placeholder="%"><button type="button" class="cm-ib cm-del" data-cm-remove aria-label="Remove range">&times;</button></div></template>
+</aside></div>
 {% endif %}

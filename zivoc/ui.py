@@ -16,6 +16,7 @@ ICON_PATHS = {
     'stocks': 'M21 8l-9-5-9 5v8l9 5 9-5ZM3 8l9 5 9-5M12 13v8',
     'profile': 'M20 21a8 8 0 0 0-16 0M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
     'plus': 'M12 5v14M5 12h14',
+    'edit': 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z',
     'delivery': 'M3 6h11v10H3ZM14 9h4l3 3v4h-7M7 18h.01M17 18h.01',
     'vehicles': 'M5 17H3v-5l2-5h11l3 4h2v6h-2M7 17h8M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0',
     'menu': 'M4 6h16M4 12h16M4 18h16',
