@@ -444,7 +444,7 @@ button,.button,.sidebar nav a{min-height:44px}
 
 .cm-heading{display:flex;align-items:center;gap:14px}.cm-heading h1{margin:0}.cm-heading p{margin:0}
 .cm-hico{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:14px;background:#ece7ff;color:var(--purple);font-size:24px;font-weight:700}.cm-hico svg{width:24px;height:24px}
-.cm-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.cm-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}.cm-layout>*{min-width:0}
 .cm-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .cm-stat{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:#fff;border:1px solid var(--line)}
 .cm-stat small{display:block;color:var(--muted);font-size:12px;line-height:1.2}.cm-stat strong{font-size:22px}
@@ -502,7 +502,7 @@ button,.button,.sidebar nav a{min-height:44px}
 .cm-invoice-sum p{display:flex;justify-content:space-between;gap:12px;margin:0}.cm-invoice-sum span{color:var(--muted)}
 .cm-invoice-sum .cm-total{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}.cm-invoice-sum .cm-total span{color:var(--ink);font-weight:650}
 .cm-note{color:var(--muted)}
-@media(max-width:1100px){.cm-layout{grid-template-columns:1fr}.cm-panel{position:static}}
+@media(max-width:1100px){.cm-layout{grid-template-columns:minmax(0,1fr)}.cm-panel{position:static}}
 @media(max-width:700px){.cm-stats{grid-template-columns:1fr 1fr}}
 .cm-statusrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cm-form-el label.cm-switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}
@@ -514,3 +514,37 @@ button,.button,.sidebar nav a{min-height:44px}
 .cm-switch input:focus-visible+.cm-track{outline:2px solid var(--purple);outline-offset:2px}
 .cm-switch input:disabled+.cm-track{opacity:.6}
 .tm-inactive{margin-left:8px;background:#eee;color:var(--muted);vertical-align:middle}
+@media(max-width:700px){
+.cm-layout{gap:14px}
+.cm-stats{gap:10px;margin-bottom:14px}
+.cm-stat{padding:12px;gap:10px;min-width:0}
+.cm-stat>div{min-width:0}.cm-stat strong{font-size:18px;overflow-wrap:anywhere}.cm-stat small{font-size:11px}
+.cm-sico{width:34px;height:34px;flex:none}
+.cm-main .ld-tabs{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}.cm-main .ld-tabs::-webkit-scrollbar{display:none}
+.cm-main .ld-tab{flex:none;white-space:nowrap;padding:10px 14px;font-size:13px}
+.cm-card{padding:14px}
+.cm-bar{flex-direction:column;align-items:stretch;gap:10px}
+.cm-search,.cm-search input{width:100%;min-width:0}
+.cm-search input{font-size:16px}
+.cm-add{display:block;text-align:center}
+.cm-card .table-scroll{margin:0;padding:0}
+.cm-table.cm-stack,.cm-table.cm-stack tbody{display:block;width:100%}
+.cm-table.cm-stack thead{display:none}
+.cm-table.cm-stack tr{display:block;border:1px solid var(--line);border-radius:14px;padding:6px 12px;margin-bottom:10px;background:#fff}
+.cm-table.cm-stack td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);text-align:right;min-width:0}
+.cm-table.cm-stack td:last-child{border-bottom:0}
+.cm-table.cm-stack td[data-label]::before{content:attr(data-label);flex:none;color:var(--muted);font-size:12px;font-weight:650;text-align:left}
+.cm-table.cm-stack td[colspan]{display:block;text-align:center;border:0}
+.cm-table.cm-stack td.cm-actions{justify-content:flex-end}
+.cm-table.cm-stack td.cm-actions::before{margin-right:auto}
+.cm-assign{width:100%;justify-content:flex-end}.cm-assign select{flex:1;min-width:0;font-size:16px}
+.cm-foot{justify-content:center;text-align:center}
+.cm-pager{flex-wrap:wrap;justify-content:center}
+.cm-panel{padding:16px}
+.cm-types{grid-template-columns:1fr}
+.cm-form-el input:not([type=radio]):not([type=checkbox]){font-size:16px}
+.cm-row{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) minmax(0,.9fr) auto;gap:4px}
+.cm-row input{min-width:0;padding-left:8px!important;padding-right:6px!important}
+.cm-ib{width:38px;height:38px}
+}
+@media(max-width:360px){.cm-stats{grid-template-columns:1fr}.cm-pfoot{grid-template-columns:1fr}}

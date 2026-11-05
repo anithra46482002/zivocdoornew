@@ -36,3 +36,15 @@
  });
  sync();
 })();
+(function(){
+ document.querySelectorAll('.cm-table').forEach(table=>{
+  const heads=Array.from(table.querySelectorAll('thead th')).map(th=>th.textContent.trim());
+  if(!heads.length)return;
+  table.querySelectorAll('tbody tr').forEach(row=>{
+   const cells=Array.from(row.children);
+   if(cells.length!==heads.length)return;
+   cells.forEach((cell,index)=>cell.setAttribute('data-label',heads[index]));
+  });
+  table.classList.add('cm-stack');
+ });
+})();
