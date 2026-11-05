@@ -204,9 +204,10 @@ def ctx_orders(u, all_access):
         where.append('(o.customer LIKE %s OR o.phone LIKE %s OR CAST(o.id AS CHAR) LIKE %s OR u.name LIKE %s)')
         like = '%' + search + '%'
         params.extend([like] * 4)
-    creator = to_int(args.get('creator', 0), 0) if all_access else 0
-    if creator:
-        where.append('o.salesman_id=%d' % creator)
+    role = args.get('role', '').strip()[:30] if all_access else ''
+    if role:
+        where.append('u.role=%s')
+        params.append(role)
     where.append('o.id NOT IN (SELECT order_id FROM wf_quotations WHERE converted_at IS NULL)')
     clause = ' AND '.join(where)
     base = 'FROM orders o JOIN users u ON u.id=o.salesman_id LEFT JOIN wf_quotations q ON q.order_id=o.id WHERE ' + clause
@@ -220,12 +221,12 @@ def ctx_orders(u, all_access):
     page_no = min(max(1, to_int(args.get('p', 1), 1)), pages)
     offset = (page_no - 1) * limit
     orders = db.rows(
-        'SELECT o.*,u.name salesman,q.id quotation_id,q.subtotal q_subtotal,q.discount q_discount,q.grand_total q_grand,'
+        'SELECT o.*,u.name salesman,u.role salesman_role,q.id quotation_id,q.subtotal q_subtotal,q.discount q_discount,q.grand_total q_grand,'
         '(SELECT COALESCE(SUM(quantity),0) FROM order_items WHERE order_id=o.id) qty,'
         '(SELECT note FROM order_history WHERE order_id=o.id ORDER BY id DESC LIMIT 1) remark,'
         '(SELECT MAX(created_at) FROM order_history WHERE order_id=o.id) updated_at ' + base +
         ' ORDER BY o.id DESC LIMIT %d OFFSET %d' % (limit, offset), params)
-    creators = db.rows('SELECT DISTINCT cu.id,cu.name FROM orders o JOIN users cu ON cu.id=o.salesman_id ORDER BY cu.name') if all_access else []
+    roles = [r['role'] for r in db.rows('SELECT DISTINCT cu.role FROM orders o JOIN users cu ON cu.id=o.salesman_id ORDER BY cu.role')] if all_access else []
     keys = list(STAGES.keys())
     for row in orders:
         index = keys.index(row['stage']) if row['stage'] in keys else 0
@@ -237,9 +238,9 @@ def ctx_orders(u, all_access):
             row['operation'] = 'Approved'
         else:
             row['operation'] = STAGES.get(row['stage'], row['stage'])
-    keep = {key: value for key, value in (('from', date_from), ('to', date_to), ('stage', stage), ('search', search), ('limit', limit), ('tab', tab), ('creator', creator or '')) if value not in ('', None)}
+    keep = {key: value for key, value in (('from', date_from), ('to', date_to), ('stage', stage), ('search', search), ('limit', limit), ('tab', tab), ('role', role)) if value not in ('', None)}
     return {
-        'request_lead': lead_id, 'orders': orders, 'f_from': date_from, 'f_to': date_to, 'f_stage': stage, 'f_search': search, 'f_creator': creator, 'creators': creators, 'f_limit': limit, 'o_tab': tab,
+        'request_lead': lead_id, 'orders': orders, 'f_from': date_from, 'f_to': date_to, 'f_stage': stage, 'f_search': search, 'f_role': role, 'roles': roles, 'f_limit': limit, 'o_tab': tab,
         'o_count': count, 'o_amount': float(count_row['amount']), 'o_qty': float(qty_row['qty']), 'o_page': page_no, 'o_pages': pages,
         'o_offset': offset, 'o_query': urlencode(keep, doseq=True), 'o_range': bool(date_from or date_to), 'op_filters': op_filters,
     }
@@ -593,7 +594,7 @@ def ctx_quotations(u):
         row['details'] = json_obj(row.get('customer_details'))
         row['effective'] = wf_quote_status(row)
         row['display_status'] = 'Converted' if (row['stage'] == 'production' or row.get('converted_at')) else ('Revised' if row['effective'] == 'revised' else (row.get('lead_stage') or 'Quotation'))
-    keep = {key: request.args[key] for key in ('from', 'to', 'customer', 'stage', 'status', 'search', 'customer_type', 'creator') if request.args.get(key)}
+    keep = {key: request.args[key] for key in ('from', 'to', 'customer', 'stage', 'status', 'search', 'customer_type', 'role') if request.args.get(key)}
     surveys = []
     for value in request.args.getlist('survey'):
         if value and value not in surveys:
@@ -601,7 +602,7 @@ def ctx_quotations(u):
     if surveys:
         keep['survey'] = surveys
     survey_opts = ['pending'] + [r['s'] for r in db.rows("SELECT DISTINCT sv.status s FROM wf_quotations q JOIN wf_surveys sv ON sv.order_id=q.order_id WHERE sv.status IS NOT NULL AND sv.status<>'pending' ORDER BY sv.status")]
-    creators = db.rows('SELECT DISTINCT cu.id,cu.name FROM wf_quotations q JOIN orders o ON o.id=q.order_id JOIN users cu ON cu.id=o.salesman_id ORDER BY cu.name') if privileged(u) else []
+    roles = [r['role'] for r in db.rows('SELECT DISTINCT cu.role FROM wf_quotations q JOIN orders o ON o.id=q.order_id JOIN users cu ON cu.id=o.salesman_id ORDER BY cu.role')] if privileged(u) else []
     limit = request.args.get('limit', '100')
     if limit not in ('100', '250', '500', '1000', 'All'):
         limit = '100'
@@ -614,7 +615,7 @@ def ctx_quotations(u):
         'listing': listing[offset:offset + size], 'listing_error': error, 'export_query': urlencode(keep, doseq=True), 'q_count': count, 'q_page': page_no,
         'q_pages': pages, 'q_offset': offset, 'q_limit': limit, 'q_keep': keep, 'q_query': urlencode(dict(keep, limit=limit), doseq=True), 'survey_opts': survey_opts, 'f_survey': surveys,
         'q_amount': sum(float(row['grand_total']) for row in listing), 'q_qty': sum(float(row['total_quantity']) for row in listing),
-        'q_range': bool(keep.get('from') or keep.get('to')), 'creators': creators, 'f_creator': keep.get('creator', ''),
+        'q_range': bool(keep.get('from') or keep.get('to')), 'roles': roles, 'f_role': keep.get('role', ''),
     }
 
 
@@ -985,10 +986,10 @@ def quotations_export():
     buffer = io.StringIO()
     buffer.write('\ufeff')
     writer = csv.writer(buffer)
-    writer.writerow(['Voucher', 'Customer', 'Created By', 'Phone', 'Status', 'Contact Date', 'Quantity', 'Subtotal', 'Discount', 'Grand Total', 'Date', 'Updated'])
+    writer.writerow(['Voucher', 'Customer', 'Created By', 'Role', 'Phone', 'Status', 'Contact Date', 'Quantity', 'Subtotal', 'Discount', 'Grand Total', 'Date', 'Updated'])
     for q in listing:
         meta = json_obj(q.get('customer_details'))
-        row = [wf_quote_number(q), q['customer'], q['created_by_name'] or '', q['phone'], wf_quote_status(q), meta.get('contact_date', ''), q['total_quantity'], q['subtotal'],
+        row = [wf_quote_number(q), q['customer'], q['created_by_name'] or '', q['created_by_role'] or '', q['phone'], wf_quote_status(q), meta.get('contact_date', ''), q['total_quantity'], q['subtotal'],
                q['discount'], q['grand_total'], q['quote_date'], q['updated_at']]
         row = [("'" + str(cell)) if re.match(r'^[=+@\-\t\r\n]', str(cell)) else cell for cell in row]
         writer.writerow(row)
