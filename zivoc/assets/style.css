@@ -548,3 +548,4 @@ button,.button,.sidebar nav a{min-height:44px}
 .cm-ib{width:38px;height:38px}
 }
 @media(max-width:360px){.cm-stats{grid-template-columns:1fr}.cm-pfoot{grid-template-columns:1fr}}
+.ld-av{position:relative;overflow:hidden}.ld-av .avatar-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
