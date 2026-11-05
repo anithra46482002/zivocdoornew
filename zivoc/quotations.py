@@ -249,6 +249,10 @@ def qt_filter(data, u):
     if surveys:
         where.append("COALESCE((SELECT sv.status FROM wf_surveys sv WHERE sv.order_id=q.order_id),'pending') IN (%s)" % ','.join(['%s'] * len(surveys)))
         params.extend(surveys)
+    creator = wf_text(data.get('creator', ''), 15)
+    if creator.isdigit() and privileged(u):
+        where.append('o.salesman_id=%s')
+        params.append(int(creator))
     search = wf_text(data.get('search', ''), 150)
     if search != '':
         where.append('(o.customer LIKE %s OR o.phone LIKE %s OR CAST(q.id AS CHAR) LIKE %s)')

@@ -331,6 +331,10 @@ button,.button,.sidebar nav a{min-height:44px}
 .ld-active span{background:#eeeafc;color:#4a2ee8;border-radius:999px;padding:5px 12px;font-weight:600}
 .ld-active a{color:#4a2ee8;font-weight:600}
 .ld-icons{display:flex;gap:10px;margin-left:auto}
+.ld-creator{display:flex;align-items:center;margin:0;gap:0}
+.ld-creator select{height:46px;min-height:46px;width:auto;max-width:200px;margin:0;padding:0 16px;border-radius:23px;border:1px solid #dedce7;background:#fff;color:var(--ink);font-size:14px;cursor:pointer}
+.ld-creator select:hover{background:var(--bg)}
+.ld-creator select.on{background:#eeeafc;border-color:#cfc6f7;color:#4a2ee8}
 .ld-ibtn{position:relative;width:46px;height:46px;padding:0;border-radius:50%;background:#fff;border:1px solid #dedce7;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .ld-ibtn svg{width:20px;height:20px}
 .ld-ibtn:hover{background:var(--bg)}
