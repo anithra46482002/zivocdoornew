@@ -1,0 +1,8 @@
+<div class="page-heading"><div><h1>Permission manager</h1><p class="muted">Choose which sidebar options each role can see.</p></div></div>
+{% if u['role'] != 'admin' %}<p class="notice">Admin access required.</p>{% else %}
+<form method="post" class="card ol-card pm-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="permissions_save">
+<div class="table-scroll"><table class="ol-table pm-table"><thead><tr><th class="ol-left">Sidebar option</th>{% for role, rlabel in pm_roles %}<th>{{ rlabel }}</th>{% endfor %}</tr></thead>
+<tbody>{% for key, label, ic, roles in pm_options %}<tr class="ol-main"><td class="ol-left">{{ label }}</td>{% for role, rlabel in pm_roles %}<td>{% if role in roles %}<input type="checkbox" name="perm[{{ role }}][{{ key }}]" value="1" aria-label="{{ label }} for {{ rlabel }}" {{ 'checked' if pm_state[role].get(key, 1) == 1 or (role, key) in pm_locked else '' }} {{ 'disabled checked' if (role, key) in pm_locked else '' }}>{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<div class="qt-dialog-foot"><button type="submit" class="qt-btn-primary">Save permissions</button></div>
+</form>
+{% endif %}

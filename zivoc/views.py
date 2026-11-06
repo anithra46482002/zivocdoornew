@@ -25,11 +25,13 @@ from .commission import default_scheme, page_context as commission_page_context,
 from .quotations import qt_edit_data, qt_failed_form, qt_listing, qt_quote_rows
 from .delivery import ctx_delivery, delivery_dialog_ctx
 from .vehicles import ctx_vehicles
+from .receipts import ctx_order_receipts, receipt_dialog_ctx, receipt_file
+from .permissions import ctx_permissions, eligible, sidebar
 from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf_latest_drawing, wf_measurements, wf_quote_number, wf_quote_status,
                        wf_ready, wf_survey)
 
 ALLOWED_PAGES = ('home', 'leads', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
-                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles')
+                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'permission_manager')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('delivery', 'Delivery'), ('vehicles', 'Vehicle management'), ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
@@ -752,6 +754,11 @@ def build_context(u, page):
     elif page == 'quotation_create':
         ctx.update(ctx_quotation_create(u, all_access))
         ctx.update(delivery_dialog_ctx(u))
+        ctx.update(receipt_dialog_ctx(u))
+    elif page == 'order_receipts':
+        ctx.update(ctx_order_receipts(u, all_access))
+    elif page == 'permission_manager':
+        ctx.update(ctx_permissions(u))
     elif page in ('quotations', 'order_forms'):
         ctx.update(ctx_quotations(u))
     elif page == 'quote_templates':
@@ -784,7 +791,9 @@ def index():
         u = user()
     if page not in ALLOWED_PAGES:
         page = 'home'
-    if page in ('team', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles') and (not u or u['role'] != 'admin'):
+    if page in ('team', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'permission_manager') and (not u or u['role'] != 'admin'):
+        page = 'home'
+    if page == 'order_receipts' and (not u or not eligible(u['role'], 'order_receipts')):
         page = 'home'
     notices = []
     for key in ('flash', 'error'):
@@ -796,11 +805,7 @@ def index():
         page = 'home'
     ctx = build_context(u, page)
     ctx['notices'] = notices
-    items = [item for item in NAV if not (u['role'] == 'freelancer' and item[0] in FREELANCER_HIDDEN) and not (u['role'] != 'admin' and item[0] in ('delivery', 'vehicles'))]
-    if u['role'] == 'admin':
-        at = next((i for i, item in enumerate(items) if item[0] == 'quotations'), len(items) - 1) + 1
-        items.insert(at, ('leaderboard', 'Leaderboard'))
-    ctx['nav'] = tuple(items)
+    ctx['nav'] = sidebar(u)
     ctx['bottom_nav'] = BOTTOM_NAV
     return render_template('index.html', **ctx)
 
@@ -1159,7 +1164,7 @@ def register(app):
     from .estimate import qe_money, rupees_in_words
     app.jinja_env.filters.update(cm=cm_text, cmu=cm_unit, dimu=dim_unit, qe_money=qe_money, rupees_in_words=rupees_in_words)
     app.jinja_env.globals.update(
-        wf_label=wf_label, wf_quote_number=wf_quote_number, wf_quote_status=wf_quote_status, wf_can_edit=wf_can_edit, wf_latest_drawing=wf_latest_drawing,
+        wf_label=wf_label, wf_quote_number=wf_quote_number, wf_quote_status=wf_quote_status, wf_can_edit=wf_can_edit, eligible=eligible, wf_latest_drawing=wf_latest_drawing,
         positive_value=positive_value, privileged=privileged, WF_MEASURES=WF_MEASURES, STAGES=STAGES, csrf_token=csrf_token, to_int=to_int,
         asset_version=asset_version, fnum=fnum, now_year=lambda: php_date('Y'),
     )
@@ -1175,6 +1180,7 @@ def register(app):
     app.add_url_rule('/vehicle-image', 'vehicle_image', vehicle_image)
     app.add_url_rule('/avatar', 'avatar', avatar)
     app.add_url_rule('/workflow-file', 'workflow_file', workflow_file)
+    app.add_url_rule('/receipt-file', 'receipt_file', receipt_file)
     app.add_url_rule('/quotations-export', 'quotations_export', quotations_export)
     app.add_url_rule('/install', 'install', install, methods=['GET', 'POST'])
     app.add_url_rule('/pos-sync', 'pos_sync', pos_sync, methods=['GET', 'POST'])

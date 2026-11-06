@@ -279,6 +279,22 @@ def delivery_ensure():
             db.q('ALTER TABLE delivery_schedules ADD COLUMN `%s` %s' % (column, definition))
 
 
+def receipt_ensure():
+    db.q(
+        'CREATE TABLE IF NOT EXISTS order_receipts (id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, requested_by INT NOT NULL, '
+        "status VARCHAR(20) NOT NULL DEFAULT 'requested', requested_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, receipt_no VARCHAR(30) NULL, "
+        'payment_method VARCHAR(30) NULL, amount DECIMAL(14,2) NULL, received_for VARCHAR(150) NULL, generated_by INT NULL, generated_at DATETIME NULL, '
+        'pdf_file VARCHAR(190) NULL, UNIQUE KEY receipt_order (order_id))'
+    )
+
+
+def permission_ensure():
+    db.q(
+        'CREATE TABLE IF NOT EXISTS role_permissions (role VARCHAR(20) NOT NULL, nav_key VARCHAR(40) NOT NULL, visible TINYINT(1) NOT NULL DEFAULT 1, '
+        'PRIMARY KEY (role, nav_key))'
+    )
+
+
 def ensure_all():
 
     if _ready['done']:
@@ -304,6 +320,8 @@ def ensure_all():
         stock_ensure()
         approval_ensure()
         delivery_ensure()
+        receipt_ensure()
+        permission_ensure()
         erp_order_ensure()
 
         _ready['done'] = True
