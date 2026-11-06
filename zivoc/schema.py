@@ -66,6 +66,11 @@ def qt_ensure():
     db.q("INSERT IGNORE INTO wf_meta(meta_key,meta_value) VALUES ('quotation_ui_v2','1')")
 
 
+def erp_order_ensure():
+    if not db.one("SHOW COLUMNS FROM orders LIKE 'erp_sales_order'"):
+        db.q('ALTER TABLE orders ADD COLUMN erp_sales_order VARCHAR(140) NULL')
+
+
 def quote_flow_ensure():
     if db.one("SELECT meta_value FROM wf_meta WHERE meta_key='quotation_flow_v3'"):
         return
@@ -299,5 +304,6 @@ def ensure_all():
         stock_ensure()
         approval_ensure()
         delivery_ensure()
+        erp_order_ensure()
 
         _ready['done'] = True

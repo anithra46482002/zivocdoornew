@@ -12,6 +12,7 @@ from .helpers import owner, privileged, require_admin, required, salesman, val
 from .core import post
 from .commission import calculate
 from .erpleads import push_lead
+from .erporders import push_sales_order
 from .leads import LEAD_STAGES, insert_lead
 from .workflow import WF_MEASURES, wf_action, wf_can_edit, wf_date, wf_id, wf_invalidate, wf_items, wf_log, wf_measurements, wf_number, wf_quantity, wf_survey, wf_text
 
@@ -475,6 +476,7 @@ def _qt_convert(u):
     covered = {int(r['order_item_id']) for r in db.rows('SELECT order_item_id FROM wf_measurements WHERE order_id=%s AND active=1', [oid])}
     if not _survey_done(survey) or any(int(i['id']) not in covered for i in wf_items(oid)):
         raise AppError('Complete the door survey for all items before converting to an order.')
+    push_sales_order(oid)
     db.q('UPDATE wf_quotations SET converted_at=NOW() WHERE id=%s', [quote['id']])
     db.q("UPDATE orders SET total=%s,stage='order',approval_status='awaiting',approved_by=NULL,approved_at=NULL WHERE id=%s", [quote['grand_total'], oid])
     wf_log(oid, u, 'order', 'Quotation ' + 'ZIV-Q-' + str(quote['quote_date'])[:4] + '-' + str(int(quote['id'])).zfill(5) + ' converted to order.')
