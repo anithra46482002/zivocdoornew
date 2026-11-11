@@ -30,7 +30,7 @@ from .permissions import ctx_permissions, eligible, sidebar
 from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf_latest_drawing, wf_measurements, wf_quote_number, wf_quote_status,
                        wf_ready, wf_survey)
 
-ALLOWED_PAGES = ('home', 'leads', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
+ALLOWED_PAGES = ('home', 'leads', 'lead', 'customers', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
                  'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'permission_manager')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('delivery', 'Delivery'), ('vehicles', 'Vehicle management'), ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
@@ -135,6 +135,16 @@ def ctx_home(u, all_access, reminders):
 
 def ctx_leads(u, all_access):
     return lead_listing(request.args, u)
+
+
+def ctx_lead(u, all_access):
+    from .leadcrm import lead_context
+    return lead_context(u)
+
+
+def ctx_customers(u, all_access):
+    from .customers import customer_context
+    return customer_context(request.args)
 
 
 def ctx_lead_create(u, all_access):
@@ -723,6 +733,10 @@ def build_context(u, page):
         ctx.update(ctx_home(u, all_access, reminders))
     elif page == 'leads':
         ctx.update(ctx_leads(u, all_access))
+    elif page == 'lead':
+        ctx.update(ctx_lead(u, all_access))
+    elif page == 'customers':
+        ctx.update(ctx_customers(u, all_access))
     elif page == 'lead_create':
         ctx.update(ctx_lead_create(u, all_access))
     elif page == 'orders':
@@ -1175,6 +1189,8 @@ def register(app):
     app.add_url_rule('/reminders', 'reminders_json', reminders_json)
     app.add_url_rule('/reminders-unread', 'reminders_unread_json', reminders_unread_json)
     app.add_url_rule('/lead-phone-check', 'lead_phone_check', lead_phone_check)
+    from .leadcrm import lead_touch
+    app.add_url_rule('/lead-touch', 'lead_touch', lead_touch, methods=['POST'])
     app.add_url_rule('/selfie', 'selfie', selfie)
     app.add_url_rule('/brand-image', 'brand_image', brand_image)
     app.add_url_rule('/vehicle-image', 'vehicle_image', vehicle_image)

@@ -476,7 +476,7 @@ def _qt_convert(u):
     covered = {int(r['order_item_id']) for r in db.rows('SELECT order_item_id FROM wf_measurements WHERE order_id=%s AND active=1', [oid])}
     if not _survey_done(survey) or any(int(i['id']) not in covered for i in wf_items(oid)):
         raise AppError('Complete the door survey for all items before converting to an order.')
-    push_sales_order(oid)
+    push_sales_order(oid, u['role'])
     db.q('UPDATE wf_quotations SET converted_at=NOW() WHERE id=%s', [quote['id']])
     db.q("UPDATE orders SET total=%s,stage='order',approval_status='awaiting',approved_by=NULL,approved_at=NULL WHERE id=%s", [quote['grand_total'], oid])
     wf_log(oid, u, 'order', 'Quotation ' + 'ZIV-Q-' + str(quote['quote_date'])[:4] + '-' + str(int(quote['id'])).zfill(5) + ' converted to order.')

@@ -52,20 +52,41 @@ def _call(method, path, **kwargs):
     return data if isinstance(data, dict) else {}
 
 
-def _customer(name):
+def _ensure_group(group):
+    path = '/api/resource/Customer Group/' + group
+    try:
+        response = requests.get(config.ERP_BASE_URL + path, headers=_headers(), timeout=(5, 20))
+    except requests.RequestException:
+        raise AppError('Could not connect to ERPNext.')
+    if response.status_code == 200:
+        return
+    _call('POST', '/api/resource/Customer Group', json={
+        'doctype': 'Customer Group', 'customer_group_name': group, 'parent_customer_group': 'All Customer Groups', 'is_group': 0,
+    })
+
+
+def _customer(name, group=None):
+    if group:
+        _ensure_group(group)
     found = _call('GET', '/api/resource/Customer', params={
         'filters': json.dumps([['customer_name', '=', name]]),
-        'fields': json.dumps(['name']),
+        'fields': json.dumps(['name', 'customer_group']),
         'limit_page_length': 1,
     }).get('data') or []
     if found and found[0].get('name'):
+        if group and found[0].get('customer_group') != group:
+            _call('PUT', '/api/resource/Customer/' + found[0]['name'], json={'customer_group': group})
         return found[0]['name']
-    created = (_call('POST', '/api/resource/Customer', json={
-        'doctype': 'Customer', 'customer_name': name, 'customer_type': 'Individual',
-    }).get('data') or {}).get('name')
+    payload = {'doctype': 'Customer', 'customer_name': name, 'customer_type': 'Individual'}
+    if group:
+        payload['customer_group'] = group
+    created = (_call('POST', '/api/resource/Customer', json=payload).get('data') or {}).get('name')
     if not created:
         raise AppError('ERPNext customer could not be created.')
     return created
+
+
+GROUP_BY_ROLE = {'freelancer': 'freelancer-customer', 'salesman': 'on customer'}
 
 
 def sales_order_payload(order, quote, rows, customer):
@@ -100,7 +121,7 @@ def sales_order_payload(order, quote, rows, customer):
     return payload
 
 
-def push_sales_order(oid):
+def push_sales_order(oid, role=None):
     if not config.ERP_TOKEN or not config.ERP_BASE_URL:
         raise AppError('ERPNext is not configured.')
     order = db.one('SELECT * FROM orders WHERE id=%s', [oid])
@@ -115,7 +136,7 @@ def push_sales_order(oid):
         'WHERE qi.quotation_id=%s ORDER BY qi.id', [quote['id']])
     if not rows or any(not row['item_code'] for row in rows):
         raise AppError('Quotation items are not linked to ERPNext products.')
-    payload = sales_order_payload(order, quote, rows, _customer(order['customer']))
+    payload = sales_order_payload(order, quote, rows, _customer(order['customer'], GROUP_BY_ROLE.get(role)))
     draft = _call('POST', '/api/resource/Sales Order', json=payload).get('data') or {}
     name = draft.get('name')
     if not name:

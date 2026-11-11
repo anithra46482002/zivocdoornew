@@ -103,7 +103,7 @@ def tasks(items):
     return Markup('').join(out)
 
 
-def date_pills(page, keep, f_from, f_to):
+def date_pills(page, keep, f_from, f_to, cal_only=False):
     day = now().date()
     today = day.isoformat()
     monday = day - timedelta(days=day.weekday())
@@ -133,6 +133,8 @@ def date_pills(page, keep, f_from, f_to):
                       '<label>To<input type="date" name="to" value="%s" required></label><button class="button" type="submit">Apply</button>'
                       '<a href="%s">Clear</a></form></details>') % (
         ' dp-on' if custom else '', icon('calendar'), hidden, current[0], current[1], href('', '')))
+    if cal_only:
+        return out[-1]
     return Markup('<div class="dp-bar" role="group" aria-label="Date filter">%s</div>') % Markup('').join(out)
 
 

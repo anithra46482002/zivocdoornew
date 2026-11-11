@@ -86,6 +86,8 @@ def lead_create(u):
     check_phone(data['phone'])
     db.begin()
     lead_id = insert_lead(sid, data)
+    from .leadcrm import log_activity
+    log_activity(lead_id, u, 'created', 'Lead Created', 'Added by ' + str(u['name']) if u.get('name') else '')
     db.q('INSERT INTO reminders(salesman_id,lead_id,title,due_at) VALUES (%s,%s,%s,%s)',
          [sid, lead_id, 'Lead follow-up: ' + data['name'], data['contact_date'] + ' 09:00:00'])
     db.commit()
@@ -99,6 +101,9 @@ def lead_update(u):
     stage = val('stage', 30) or record['stage']
     if stage not in LEAD_STAGES:
         raise AppError('Invalid lead status.')
+    if stage != record['stage']:
+        from .leadcrm import log_activity
+        log_activity(record['id'], u, 'stage', 'Status changed to ' + stage, 'From ' + str(record['stage']))
     db.q('UPDATE leads SET name=%s,phone=%s,address=%s,address2=%s,postal_code=%s,post_office=%s,state=%s,district=%s,notes=%s,lead_date=%s,'
          'customer_type=%s,contact_date=%s,stage=%s,status_remark=%s,gst_number=%s WHERE id=%s',
          [data['name'], data['phone'], data['address'], data['address2'], data['postal_code'], data['post_office'], data['state'], data['district'],

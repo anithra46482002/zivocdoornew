@@ -216,3 +216,32 @@ document.addEventListener('change',event=>{
   d.querySelectorAll('[data-ld-close]').forEach(x=>x.addEventListener('click',()=>d.close()));
  });
 })();
+(function(){
+ const root=document.querySelector('[data-lc]');
+ document.querySelectorAll('[data-autosubmit-select]').forEach(s=>s.addEventListener('change',()=>s.form.submit()));
+ if(!root)return;
+ const input=root.querySelector('[data-lc-outcome-input]');
+ const btns=root.querySelectorAll('[data-lc-outcome]');
+ btns.forEach(b=>b.addEventListener('click',()=>{
+  const on=!b.classList.contains('on');
+  btns.forEach(x=>x.classList.remove('on'));
+  if(on)b.classList.add('on');
+  input.value=on?b.dataset.lcOutcome:'';
+ }));
+ const date=root.querySelector('[data-lc-date]');
+ const chips=root.querySelectorAll('[data-lc-days]');
+ chips.forEach(c=>c.addEventListener('click',()=>{
+  const d=new Date();d.setDate(d.getDate()+parseInt(c.dataset.lcDays,10));
+  const p=n=>String(n).padStart(2,'0');
+  date.value=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  chips.forEach(x=>x.classList.remove('on'));c.classList.add('on');
+ }));
+ root.querySelectorAll('[data-lc-email-toggle]').forEach(b=>b.addEventListener('click',()=>{
+  const f=root.querySelector('.lc-email-form');f.classList.toggle('open');
+  const i=f.querySelector('input');if(f.classList.contains('open'))i.focus();
+ }));
+ root.querySelectorAll('[data-lc-touch]').forEach(a=>a.addEventListener('click',()=>{
+  const body=new URLSearchParams({csrf:root.dataset.csrf,id:root.dataset.lead,kind:a.dataset.lcTouch});
+  try{fetch('/lead-touch',{method:'POST',body:body,keepalive:true,credentials:'same-origin'});}catch(e){}
+ }));
+})();

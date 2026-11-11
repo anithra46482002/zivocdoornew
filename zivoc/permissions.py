@@ -8,6 +8,7 @@ ADMIN = ('admin',)
 OPTIONS = (
     ('home', 'Overview', 'home', EVERYONE),
     ('leads', 'Leads', 'leads', EVERYONE),
+    ('customers', 'Customers', 'profile', EVERYONE),
     ('orders', 'My Orders', 'orders', EVERYONE),
     ('quotations', 'Quotation', 'quotations', EVERYONE),
     ('order_receipts', 'Order receipts', 'file', ('salesman', 'freelancer', 'finance', 'admin')),

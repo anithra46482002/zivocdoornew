@@ -323,5 +323,7 @@ def ensure_all():
         receipt_ensure()
         permission_ensure()
         erp_order_ensure()
+        from .leadcrm import ensure as crm_ensure
+        crm_ensure()
 
         _ready['done'] = True
