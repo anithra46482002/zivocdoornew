@@ -65,6 +65,27 @@ def calculate(order):
     return result
 
 
+def record_pending(order, calc=None):
+    calc = calc or calculate(order)
+    if not calc or not calc['eligible'] or calc['amount'] <= 0:
+        return False
+    db.q('INSERT IGNORE INTO commissions(order_id,salesman_id,amount,rate,quantity,subtotal,discount,gross,scheme_name,status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+         [order['id'], order['salesman_id'], calc['amount'], calc['rate'], calc['quantity'], calc['subtotal'], calc['discount'], calc['gross'], calc['scheme'], 'pending'])
+    return True
+
+
+def attach_invoice(order, calc, invoice_id):
+    row = db.one('SELECT id,status FROM commissions WHERE order_id=%s', [order['id']])
+    if not row:
+        db.q('INSERT INTO commissions(order_id,salesman_id,amount,invoice_id,rate,quantity,subtotal,discount,gross,scheme_name,status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+             [order['id'], order['salesman_id'], calc['amount'], invoice_id, calc['rate'], calc['quantity'], calc['subtotal'], calc['discount'], calc['gross'], calc['scheme'], 'pending'])
+    elif row['status'] == 'pending':
+        db.q('UPDATE commissions SET amount=%s,invoice_id=%s,rate=%s,quantity=%s,subtotal=%s,discount=%s,gross=%s,scheme_name=%s WHERE id=%s',
+             [calc['amount'], invoice_id, calc['rate'], calc['quantity'], calc['subtotal'], calc['discount'], calc['gross'], calc['scheme'], row['id']])
+    else:
+        db.q('UPDATE commissions SET invoice_id=%s WHERE id=%s', [invoice_id, row['id']])
+
+
 def sync_rates():
     schemes = {int(s['id']): s for s in db.rows('SELECT id,type,percentage,active,is_default FROM commission_schemes')}
     default = next((s for s in schemes.values() if int(s['is_default'])), None)
@@ -125,14 +146,14 @@ def page_context(args):
         if ranges:
             form['ranges'] = ranges
         form['members'] = {int(m['id']) for m in salesmen if int(m['commission_scheme_id'] or 0) == edit_id}
-    month = db.one("SELECT COALESCE(SUM(amount),0) n FROM commissions WHERE created_at>=DATE_FORMAT(NOW(),'%Y-%m-01')")
+    month = db.one("SELECT COALESCE(SUM(amount),0) n FROM commissions WHERE status='approved' AND created_at>=DATE_FORMAT(NOW(),'%Y-%m-01')")
     stats = {'total': len(schemes), 'active': sum(1 for s in schemes.values() if int(s['active'])), 'members': sum(1 for m in salesmen if int(m['active'])),
              'month': float(month['n'])}
     reports = {'summary': [], 'recent': []}
     if tab == 'reports':
         reports['summary'] = db.rows(
             "SELECT u.id,u.name,COUNT(c.id) orders,COALESCE(SUM(c.amount),0) total,COALESCE(SUM(CASE WHEN c.paid_at IS NULL THEN c.amount ELSE 0 END),0) pending "
-            "FROM users u LEFT JOIN commissions c ON c.salesman_id=u.id WHERE u.role='salesman' GROUP BY u.id,u.name ORDER BY total DESC,u.name")
+            "FROM users u LEFT JOIN commissions c ON c.salesman_id=u.id AND c.status='approved' WHERE u.role='salesman' GROUP BY u.id,u.name ORDER BY total DESC,u.name")
         reports['recent'] = db.rows(
             'SELECT c.id,c.amount,c.rate,c.quantity,c.created_at,c.paid_at,i.invoice_no,i.subtotal,i.discount,o.id order_id,o.customer,u.name '
             'FROM commissions c JOIN orders o ON o.id=c.order_id JOIN users u ON u.id=c.salesman_id LEFT JOIN invoices i ON i.id=c.invoice_id '

@@ -581,3 +581,4 @@ button,.button,.sidebar nav a{min-height:44px}
 .ld-icons .ov-pop{line-height:normal;top:calc(100% + 8px)}
 @media(max-width:700px){.ld-icons .ov-cal,.ld-icons .ov-cal summary.round{width:42px;height:42px}}
 .ld-icons .ov-cal{border:0;border-top:0;box-shadow:none;background:transparent}
+.cm-details{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 16px;margin:10px 0}.cm-details div{display:flex;flex-direction:column}.cm-details dt{font-size:12px;color:var(--muted)}.cm-details dd{margin:0;font-weight:600}

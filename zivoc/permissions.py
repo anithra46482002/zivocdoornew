@@ -20,6 +20,7 @@ OPTIONS = (
     ('attendance', 'Attendance', 'pin', ('salesman', 'fabricator', 'finance', 'admin')),
     ('salary', 'Salary & advances', 'salary', EVERYONE),
     ('commissions', 'Wallet', 'wallet', EVERYONE),
+    ('commission_approvals', 'Commissions to approve', 'check', ('finance',)),
     ('commission_schemes', 'Commission management', 'wallet', ADMIN),
     ('team', 'Team management', 'leads', ADMIN),
     ('door_handles', 'Door handle list', 'products', ADMIN),

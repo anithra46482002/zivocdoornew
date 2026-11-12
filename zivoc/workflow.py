@@ -355,7 +355,7 @@ def wf_action(action, u, transaction=True, initial=False):
     order = db.one('SELECT * FROM orders WHERE id=%s FOR UPDATE', [oid])
     if not order or (not privileged(u) and int(order['salesman_id']) != int(u['id'])):
         raise AppError('Order unavailable.')
-    if order['stage'] == 'production' or db.one('SELECT id FROM commissions WHERE order_id=%s', [oid]) or db.one('SELECT id FROM invoices WHERE order_id=%s', [oid]):
+    if order['stage'] == 'production' or db.one('SELECT id FROM commissions WHERE order_id=%s AND invoice_id IS NOT NULL', [oid]) or db.one('SELECT id FROM invoices WHERE order_id=%s', [oid]):
         raise AppError('Released or commissioned orders are locked.')
     survey = wf_survey(oid)
     review = action in ('wf_survey_review', 'wf_drawing_review', 'wf_quote_review')

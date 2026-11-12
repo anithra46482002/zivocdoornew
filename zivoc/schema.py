@@ -189,7 +189,9 @@ def commission_v2_ensure():
         'commission_amount DECIMAL(12,2) NOT NULL DEFAULT 0, created_by INT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, '
         'UNIQUE KEY invoice_order (order_id))'
     )
-    extra = {'created_at': 'TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP', 'invoice_id': 'INT NULL', 'rate': 'DECIMAL(5,2) NULL', 'quantity': 'INT NULL'}
+    extra = {'created_at': 'TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP', 'invoice_id': 'INT NULL', 'rate': 'DECIMAL(5,2) NULL', 'quantity': 'INT NULL',
+             'status': "VARCHAR(12) NOT NULL DEFAULT 'approved'", 'approved_by': 'INT NULL', 'approved_at': 'DATETIME NULL', 'subtotal': 'DECIMAL(12,2) NULL',
+             'discount': 'DECIMAL(12,2) NULL', 'gross': 'DECIMAL(12,2) NULL', 'scheme_name': 'VARCHAR(190) NULL'}
     for column, definition in extra.items():
         if not db.one("SHOW COLUMNS FROM commissions LIKE '%s'" % column):
             db.q('ALTER TABLE commissions ADD COLUMN `%s` %s' % (column, definition))

@@ -31,7 +31,7 @@ from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf
                        wf_ready, wf_survey)
 
 ALLOWED_PAGES = ('home', 'leads', 'lead', 'customers', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
-                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'permission_manager')
+                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'commission_approvals', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'permission_manager')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('delivery', 'Delivery'), ('vehicles', 'Vehicle management'), ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
@@ -50,7 +50,7 @@ def positive_value(value):
 
 
 def has_commission(oid):
-    return bool(db.one('SELECT id FROM commissions WHERE order_id=%s', [oid]))
+    return bool(db.one('SELECT id FROM commissions WHERE order_id=%s AND invoice_id IS NOT NULL', [oid]))
 
 
 def wf_attachments(oid, kind):
@@ -76,9 +76,9 @@ def ctx_home(u, all_access, reminders):
     where = scope(all_access, u)
     order_scope = '1=1' if all_access else 'o.salesman_id=%d' % int(u['id'])
     exists = ("EXISTS(SELECT 1 FROM order_history h WHERE h.order_id=o.id AND h.stage IN ('verified','production') AND h.created_at>=%s AND h.created_at<%s)")
-    approved = float(db.one('SELECT COALESCE(SUM(o.total),0) n FROM orders o JOIN commissions c ON c.order_id=o.id WHERE ' + order_scope + ' AND ' + exists,
+    approved = float(db.one('SELECT COALESCE(SUM(o.total),0) n FROM orders o JOIN commissions c ON c.order_id=o.id AND c.status=\'approved\' WHERE ' + order_scope + ' AND ' + exists,
                             [first, nxt])['n'])
-    earned = float(db.one('SELECT COALESCE(SUM(c.amount),0) n FROM commissions c JOIN orders o ON o.id=c.order_id WHERE ' +
+    earned = float(db.one('SELECT COALESCE(SUM(c.amount),0) n FROM commissions c JOIN orders o ON o.id=c.order_id WHERE c.status=\'approved\' AND ' +
                           ('1=1' if all_access else 'c.salesman_id=%d' % int(u['id'])) + ' AND ' + exists, [first, nxt])['n'])
     if all_access:
         target = float(db.one("SELECT COALESCE(SUM(monthly_target),0) n FROM users WHERE role IN ('salesman','freelancer','fabricator') AND active=1")['n'])
@@ -545,9 +545,27 @@ def ctx_reminders(u):
     return {'lead': lead, 'fu_open': decorate(open_rows), 'fu_hist': decorate(hist_rows), 'fu_events': events}
 
 
+COMMISSION_SELECT = ('SELECT c.*,o.customer,u.name,i.invoice_no,q.id quote_id,q.quote_date,ap.name approver FROM commissions c JOIN orders o ON o.id=c.order_id '
+                     'JOIN users u ON u.id=c.salesman_id LEFT JOIN invoices i ON i.id=c.invoice_id LEFT JOIN wf_quotations q ON q.order_id=c.order_id '
+                     'LEFT JOIN users ap ON ap.id=c.approved_by WHERE ')
+
+
+def _commission_rows(where, params, order):
+    rows = db.rows(COMMISSION_SELECT + where + ' ORDER BY ' + order + ' LIMIT 300', params)
+    for row in rows:
+        row['voucher'] = ('ZIV-Q-' + str(row['quote_date'])[:4] + '-' + str(int(row['quote_id'])).zfill(5)) if row.get('quote_id') else ''
+    return rows
+
+
 def ctx_commissions(u, all_access):
-    return {'commissions': db.rows('SELECT c.*,o.customer,u.name FROM commissions c JOIN orders o ON o.id=c.order_id JOIN users u ON u.id=c.salesman_id WHERE ' +
-                                    ('1=1' if all_access else 'c.salesman_id=%d' % int(u['id'])) + ' ORDER BY c.id DESC LIMIT 300')}
+    scope_sql = '1=1' if all_access else 'c.salesman_id=%d' % int(u['id'])
+    return {'upcoming': _commission_rows(scope_sql + " AND c.status='pending'", [], 'c.id DESC'),
+            'approved': _commission_rows(scope_sql + " AND c.status='approved'", [], 'c.id DESC')}
+
+
+def ctx_commission_approvals(u):
+    rows = _commission_rows("c.status='pending'", [], 'c.id')
+    return {'pending': rows, 'pending_total': sum(float(r['amount']) for r in rows)}
 
 
 def ctx_team(u=None):
@@ -759,6 +777,8 @@ def build_context(u, page):
         ctx.update(ctx_reminders(u))
     elif page == 'commissions':
         ctx.update(ctx_commissions(u, all_access))
+    elif page == 'commission_approvals':
+        ctx.update(ctx_commission_approvals(u))
     elif page == 'commission_schemes':
         ctx.update(commission_page_context(request.args))
     elif page == 'leaderboard':
@@ -808,6 +828,8 @@ def index():
     if page in ('team', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'permission_manager') and (not u or u['role'] != 'admin'):
         page = 'home'
     if page == 'order_receipts' and (not u or not eligible(u['role'], 'order_receipts')):
+        page = 'home'
+    if page == 'commission_approvals' and (not u or not eligible(u['role'], 'commission_approvals')):
         page = 'home'
     notices = []
     for key in ('flash', 'error'):

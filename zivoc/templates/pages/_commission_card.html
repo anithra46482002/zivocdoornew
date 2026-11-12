@@ -1,0 +1,13 @@
+{% macro commission_card(c, show_user) %}<article class="record cm-card"><div class="record-heading"><a href="?page=order&id={{ c['order_id'] }}"><strong>{{ c['customer'] }} · #{{ c['order_id'] }}</strong></a><strong>{{ money(c['amount']) }}</strong></div>
+<dl class="cm-details">
+{% if show_user %}<div><dt>Salesman</dt><dd>{{ c['name'] }}</dd></div>{% endif %}
+<div><dt>Commission</dt><dd>{{ ('%.2f' % (c['rate'] or 0)|float)|replace('.00', '') }}%{% if c['scheme_name'] %} · {{ c['scheme_name'] }}{% endif %}</dd></div>
+<div><dt>Created</dt><dd>{{ php_date('d M Y', c['created_at']) if c['created_at'] else '-' }}</dd></div>
+<div><dt>Order</dt><dd>#{{ c['order_id'] }}{% if c['voucher'] %} · {{ c['voucher'] }}{% endif %}{% if c['invoice_no'] %} · {{ c['invoice_no'] }}{% endif %}</dd></div>
+{% if c['quantity'] is not none %}<div><dt>Items</dt><dd>{{ c['quantity'] }}</dd></div>{% endif %}
+{% if c['subtotal'] is not none %}<div><dt>Subtotal</dt><dd>{{ money(c['subtotal']) }}</dd></div>{% endif %}
+{% if c['gross'] is not none %}<div><dt>Gross commission</dt><dd>{{ money(c['gross']) }}</dd></div>{% endif %}
+{% if c['discount'] is not none %}<div><dt>Discount deducted</dt><dd>{{ money(c['discount']) }}</dd></div>{% endif %}
+{% if c['status'] == 'approved' %}<div><dt>Approved</dt><dd>{{ php_date('d M Y, h:i a', c['approved_at']) if c['approved_at'] else '-' }}{% if c['approver'] %} · {{ c['approver'] }}{% endif %}</dd></div>
+<div><dt>Payout</dt><dd>{% if c['paid_at'] %}Paid {{ php_date('d M Y', c['paid_at']) }}{% if c['payment_reference'] %} · Ref: {{ c['payment_reference'] }}{% endif %}{% else %}Pending payout{% endif %}</dd></div>{% endif %}
+</dl>{{ caller() if caller is defined else '' }}</article>{% endmacro %}

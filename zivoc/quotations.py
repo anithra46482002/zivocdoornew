@@ -10,7 +10,7 @@ from . import db
 from .core import AppError, now, tz
 from .helpers import owner, privileged, require_admin, required, salesman, val
 from .core import post
-from .commission import calculate
+from .commission import attach_invoice, calculate, record_pending
 from .erpleads import push_lead
 from .erporders import push_sales_order
 from .leads import LEAD_STAGES, insert_lead
@@ -478,6 +478,7 @@ def _qt_convert(u):
         raise AppError('Complete the door survey for all items before converting to an order.')
     push_sales_order(oid, u['role'])
     db.q('UPDATE wf_quotations SET converted_at=NOW() WHERE id=%s', [quote['id']])
+    record_pending(order)
     db.q("UPDATE orders SET total=%s,stage='order',approval_status='awaiting',approved_by=NULL,approved_at=NULL WHERE id=%s", [quote['grand_total'], oid])
     wf_log(oid, u, 'order', 'Quotation ' + 'ZIV-Q-' + str(quote['quote_date'])[:4] + '-' + str(int(quote['id'])).zfill(5) + ' converted to order.')
     db.commit()
@@ -522,8 +523,7 @@ def _qt_invoice(u):
     number = 'INV-%s-%s' % (now().strftime('%Y'), str(invoice_id).zfill(5))
     db.q('UPDATE invoices SET invoice_no=%s WHERE id=%s', [number, invoice_id])
     if calc['eligible']:
-        db.q('INSERT IGNORE INTO commissions(order_id,salesman_id,amount,invoice_id,rate,quantity) VALUES (%s,%s,%s,%s,%s,%s)',
-             [oid, order['salesman_id'], amount, invoice_id, calc['rate'], calc['quantity']])
+        attach_invoice(order, calc, invoice_id)
     wf_log(oid, u, order['stage'], 'Invoice ' + number + ' created.')
     db.commit()
     return True

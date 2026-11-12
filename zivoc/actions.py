@@ -30,7 +30,7 @@ from .workflow import wf_action, wf_production_gate, wf_survey
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 SAVE_FORM_ACTIONS = ('wf_survey', 'wf_quote', 'qt_create', 'qt_update', 'lead', 'lead_update')
 PAGES = ('home', 'leads', 'lead', 'customers', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'calendar',
-         'salary', 'checkout', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'delivery', 'vehicles', 'order_receipts', 'permission_manager')
+         'salary', 'checkout', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'commission_approvals', 'deletion_logs', 'stocks', 'delivery', 'vehicles', 'order_receipts', 'permission_manager')
 MONTH_RE = re.compile(r'^20[0-9]{2}-(0[1-9]|1[0-2])$')
 
 
@@ -359,7 +359,20 @@ def _commission_assign(u):
 def _paid(u):
     if not privileged(u):
         raise AppError('Finance access required.')
-    db.q('UPDATE commissions SET paid_at=NOW(),payment_reference=%s WHERE id=%s AND paid_at IS NULL', [required('payment_reference', 190), to_int(val('id'))])
+    db.q('UPDATE commissions SET paid_at=NOW(),payment_reference=%s WHERE id=%s AND paid_at IS NULL AND status=\'approved\'', [required('payment_reference', 190), to_int(val('id'))])
+
+
+def _commission_approve(u):
+    if u['role'] != 'finance':
+        raise AppError('Finance access required.')
+    db.begin()
+    row = db.one('SELECT id,status FROM commissions WHERE id=%s FOR UPDATE', [to_int(val('id'))])
+    if not row:
+        raise AppError('Commission unavailable.')
+    if row['status'] != 'pending':
+        raise AppError('This commission is not pending approval.')
+    db.q("UPDATE commissions SET status='approved',approved_by=%s,approved_at=NOW() WHERE id=%s", [u['id'], row['id']])
+    db.commit()
 
 
 def _password(u):
@@ -424,6 +437,7 @@ SIMPLE_ACTIONS = {
     'commission_scheme_delete': _commission_scheme_delete,
     'commission_assign': _commission_assign,
     'paid': _paid,
+    'commission_approve': _commission_approve,
     'password': _password,
     'attendance': _attendance,
 }
