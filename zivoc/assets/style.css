@@ -573,3 +573,11 @@ button,.button,.sidebar nav a{min-height:44px}
 @media(min-width:900px){.lc-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.lc-submit{position:static;padding:0}.lc-hero{padding:26px}}
 .cu-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}.cu-bar input[type=search]{flex:1;min-width:180px}.cu-clear{font-size:13px;font-weight:700;color:var(--purple)}.cu-group{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}.cu-free{background:#f0ecff;color:var(--purple)}.cu-own{background:#e6f6ef;color:#16805c}
 .ld-icons .ov-cal{width:42px;height:42px;margin:0}.ld-icons .ov-cal summary.round{width:42px;height:42px}
+.ld-icons{align-items:center}
+.ld-icons .ov-cal{display:block;flex:none;width:46px;height:46px;margin:0;padding:0;line-height:0;align-self:center}
+.ld-icons .ov-cal summary.round{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:46px;height:46px;margin:0;padding:0;line-height:1;position:relative;top:0;background:#fff;box-shadow:none}
+.ld-icons .ov-cal summary.round.dp-on{background:#eeeafc;border-color:#cfc6f7;color:#4a2ee8}
+.ld-icons .ov-cal summary svg{width:20px;height:20px;display:block}
+.ld-icons .ov-pop{line-height:normal;top:calc(100% + 8px)}
+@media(max-width:700px){.ld-icons .ov-cal,.ld-icons .ov-cal summary.round{width:42px;height:42px}}
+.ld-icons .ov-cal{border:0;border-top:0;box-shadow:none;background:transparent}
