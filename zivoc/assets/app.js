@@ -245,3 +245,69 @@ document.addEventListener('change',event=>{
   try{fetch('/lead-touch',{method:'POST',body:body,keepalive:true,credentials:'same-origin'});}catch(e){}
  }));
 })();
+(function(){
+ const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const pad=n=>String(n).padStart(2,'0');
+ const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+ const parse=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null;};
+ const label=s=>{const d=parse(s);return d?pad(d.getDate())+' '+MON[d.getMonth()].slice(0,3)+' '+d.getFullYear():'';};
+ function init(root){
+  if(root.dataset.rpReady)return;root.dataset.rpReady='1';
+  const from=root.querySelector('[data-rp-from]'),to=root.querySelector('[data-rp-to]');
+  const sum=root.querySelector('[data-rp-sum]'),cal=root.querySelector('[data-rp-cal]');
+  const form=root.closest('form'),drop=root.hasAttribute('data-rp-drop'),need=root.hasAttribute('data-rp-need');
+  const btn=form&&form.querySelector('[data-rp-apply]');
+  let start=from.value,end=to.value;
+  let view=parse(start)||parse(end)||new Date();view=new Date(view.getFullYear(),view.getMonth(),1);
+  let hover='';
+  function sync(){
+   from.value=start;to.value=end;
+   sum.textContent=start?(label(start)+' \u2192 '+(end?label(end):'select end date')):'Select date range';
+   if(btn)btn.disabled=need&&!(start&&end);
+  }
+  function draw(){
+   const y=view.getFullYear(),m=view.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+   const today=iso(new Date());
+   const hi=end||(start&&hover&&hover>=start?hover:'');
+   let h='<div class="rp-head"><button type="button" data-rp-nav="-12" aria-label="Previous year">\u00ab</button><button type="button" data-rp-nav="-1" aria-label="Previous month">\u2039</button><strong>'+MON[m]+' '+y+'</strong><button type="button" data-rp-nav="1" aria-label="Next month">\u203a</button><button type="button" data-rp-nav="12" aria-label="Next year">\u00bb</button></div><div class="rp-grid">';
+   ['Su','Mo','Tu','We','Th','Fr','Sa'].forEach(d=>{h+='<span class="rp-dow">'+d+'</span>';});
+   for(let i=0;i<first;i++)h+='<span></span>';
+   for(let d=1;d<=days;d++){
+    const k=y+'-'+pad(m+1)+'-'+pad(d);let c='rp-day';
+    if(k===today)c+=' rp-today';
+    if(start&&k===start)c+=' rp-start';
+    if(hi&&k===hi)c+=' rp-end';
+    if(start&&hi&&k>start&&k<hi)c+=' rp-mid';
+    if(start&&hi&&start===hi&&k===start)c+=' rp-end';
+    h+='<button type="button" class="'+c+'" data-rp-day="'+k+'">'+d+'</button>';
+   }
+   cal.innerHTML=h+'</div><div class="rp-foot"><button type="button" data-rp-clear>Clear</button></div>';
+  }
+  cal.addEventListener('click',e=>{e.stopPropagation();
+   const nav=e.target.closest('[data-rp-nav]');
+   if(nav){view=new Date(view.getFullYear(),view.getMonth()+(+nav.dataset.rpNav),1);draw();return;}
+   if(e.target.closest('[data-rp-clear]')){start='';end='';hover='';sync();draw();return;}
+   const day=e.target.closest('[data-rp-day]');if(!day)return;
+   const k=day.dataset.rpDay;
+   if(!start||(start&&end)){start=k;end='';}
+   else if(k<start){end=start;start=k;}
+   else{end=k;}
+   hover='';sync();draw();
+   if(drop&&start&&end){root.classList.remove('rp-open');}
+  });
+  cal.addEventListener('mouseover',e=>{
+   const day=e.target.closest('[data-rp-day]');
+   if(!day||!start||end)return;
+   if(hover===day.dataset.rpDay)return;
+   hover=day.dataset.rpDay;draw();
+  });
+  if(drop){
+   sum.addEventListener('click',()=>{root.classList.toggle('rp-open');});
+   document.addEventListener('click',e=>{if(!root.contains(e.target))root.classList.remove('rp-open');});
+  }
+  if(form)form.addEventListener('submit',e=>{if(need&&!(start&&end)){e.preventDefault();}else if(start&&!end){e.preventDefault();}});
+  sync();draw();
+ }
+ const run=()=>document.querySelectorAll('[data-rp]').forEach(init);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();
+})();

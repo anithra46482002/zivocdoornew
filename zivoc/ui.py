@@ -129,8 +129,8 @@ def date_pills(page, keep, f_from, f_to, cal_only=False):
     custom = not matched and current[0] != ''
     hidden = Markup('').join(Markup('<input type="hidden" name="%s" value="%s">') % (key, item) for key, value in [('page', page)] + list(base.items()) for item in (value if isinstance(value, (list, tuple)) else [value]))
     out.append(Markup('<details class="ov-cal dp-range"><summary class="round%s" aria-label="Select date range">%s</summary>'
-                      '<form method="get" class="ov-pop">%s<label>From<input type="date" name="from" value="%s" required></label>'
-                      '<label>To<input type="date" name="to" value="%s" required></label><button class="button" type="submit">Apply</button>'
+                      '<form method="get" class="ov-pop rp-pop">%s<div class="rp" data-rp data-rp-need><input type="hidden" name="from" value="%s" data-rp-from><input type="hidden" name="to" value="%s" data-rp-to>'
+                      '<div class="rp-sum" data-rp-sum></div><div class="rp-cal" data-rp-cal></div></div><button class="button" type="submit" data-rp-apply>Apply</button>'
                       '<a href="%s">Clear</a></form></details>') % (
         ' dp-on' if custom else '', icon('calendar'), hidden, current[0], current[1], href('', '')))
     if cal_only:
