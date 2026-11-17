@@ -311,3 +311,43 @@ document.addEventListener('change',event=>{
  const run=()=>document.querySelectorAll('[data-rp]').forEach(init);
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();
 })();
+(function(){
+ document.querySelectorAll('[data-pf]').forEach(root=>{
+  const toggle=root.querySelector('[data-pf-toggle]');
+  const form=root.querySelector('[data-pf-form]');
+  const input=root.querySelector('[data-pf-input]');
+  const empty=root.querySelector('[data-pf-empty]');
+  const items=Array.from(root.querySelectorAll('.pf-list li'));
+  let hl=-1;
+  const visible=()=>items.filter(li=>!li.hidden);
+  const paint=()=>{
+   const v=visible();
+   items.forEach(li=>li.firstElementChild.classList.remove('hl'));
+   if(hl>=0&&v[hl]){v[hl].firstElementChild.classList.add('hl');v[hl].scrollIntoView({block:'nearest'});}
+  };
+  const filter=()=>{
+   const q=input.value.trim().toLowerCase();
+   items.forEach(li=>{li.hidden=q!==''&&li.textContent.toLowerCase().indexOf(q)===-1;});
+   empty.hidden=visible().length>0;
+   hl=-1;paint();
+  };
+  const open=()=>{
+   form.hidden=false;toggle.setAttribute('aria-expanded','true');
+   filter();input.focus();input.select();
+  };
+  const close=()=>{form.hidden=true;toggle.setAttribute('aria-expanded','false');};
+  toggle.addEventListener('click',()=>{form.hidden?open():close();});
+  input.addEventListener('input',filter);
+  input.addEventListener('keydown',e=>{
+   const v=visible();
+   if(e.key==='ArrowDown'){e.preventDefault();hl=Math.min(hl+1,v.length-1);paint();}
+   else if(e.key==='ArrowUp'){e.preventDefault();hl=Math.max(hl-1,0);paint();}
+   else if(e.key==='Enter'&&hl>=0&&v[hl]){e.preventDefault();input.value=v[hl].firstElementChild.dataset.pfV;form.submit();}
+   else if(e.key==='Escape'){close();toggle.focus();}
+  });
+  items.forEach(li=>li.firstElementChild.addEventListener('click',e=>{
+   input.value=e.currentTarget.dataset.pfV;form.submit();
+  }));
+  document.addEventListener('click',e=>{if(!root.contains(e.target))close();});
+ });
+})();

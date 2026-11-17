@@ -605,3 +605,24 @@ button.rp-sum{cursor:pointer;min-width:210px}
 .rp-pop button[data-rp-apply]:disabled{opacity:.5;cursor:not-allowed}
 .rp-drop .rp-cal{display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:40;width:290px;padding:14px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 34px #2a1a6a26}
 .rp-drop.rp-open .rp-cal{display:block}
+.pf{position:relative;flex:none}
+.pf-btn{display:flex;align-items:center;gap:8px;height:46px;max-width:190px;padding:0 14px;border-radius:999px;background:#fff;border:1px solid var(--line);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.pf-btn:hover{background:var(--bg)}
+.pf-btn.on{background:#eeeafc;border-color:#cfc6f7;color:#4a2ee8}
+.pf-btn svg{width:18px;height:18px;flex:none}
+.pf-btn .pf-caret{width:14px;height:14px}
+.pf-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pf-pop{position:absolute;top:calc(100% + 8px);left:0;z-index:40;width:290px;max-width:calc(100vw - 32px);padding:12px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 34px #2a1a6a26}
+.pf-pop[hidden]{display:none}
+.pf-search{display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.pf-search:focus-within{border-color:#cfc6f7;box-shadow:0 0 0 3px #eeeafc}
+.pf-search svg{width:18px;height:18px;flex:none;color:#7a7a8c}
+.pf-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;padding:0;box-shadow:none}
+.pf-list{list-style:none;margin:8px 0 0;padding:0;max-height:260px;overflow-y:auto}
+.pf-list li[hidden]{display:none}
+.pf-item{display:block;width:100%;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-item:hover,.pf-item.hl{background:var(--bg)}
+.pf-item.on{background:#eeeafc;color:#4a2ee8;font-weight:600}
+.pf-empty{margin:10px 4px 2px;font-size:13px;color:#7a7a8c}
+.pf-clear{display:block;margin:10px 4px 2px;font-size:13px;font-weight:700;color:#4a2ee8}
+@media(max-width:700px){.pf-btn{height:42px;max-width:150px;padding:0 12px}}

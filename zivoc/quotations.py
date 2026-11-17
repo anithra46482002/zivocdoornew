@@ -259,6 +259,10 @@ def qt_filter(data, u):
         where.append('(o.customer LIKE %s OR o.phone LIKE %s OR CAST(q.id AS CHAR) LIKE %s)')
         like = '%' + search + '%'
         params.extend([like, like, like])
+    party = wf_text(data.get('party', ''), 100)
+    if party != '':
+        where.append('o.customer LIKE %s')
+        params.append('%' + party + '%')
     return ' AND '.join(where), params
 
 

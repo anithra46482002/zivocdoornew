@@ -138,8 +138,28 @@ def date_pills(page, keep, f_from, f_to, cal_only=False):
     return Markup('<div class="dp-bar" role="group" aria-label="Date filter">%s</div>') % Markup('').join(out)
 
 
+def party_filter(page, keep, f_from, f_to, selected, options):
+    base = {key: value for key, value in (keep or {}).items() if value not in (None, '', []) and key not in ('from', 'to', 'page', 'offset', 'p', 'party')}
+    if f_from:
+        base['from'] = f_from
+        base['to'] = f_to
+    hidden = Markup('').join(Markup('<input type="hidden" name="%s" value="%s">') % (key, item) for key, value in [('page', page)] + list(base.items()) for item in (value if isinstance(value, (list, tuple)) else [value]))
+    items = Markup('').join(Markup('<li><button type="button" class="pf-item%s" data-pf-v="%s">%s</button></li>') % (' on' if name == selected else '', name, name) for name in (options or []))
+    clear = Markup('<a class="pf-clear" href="%s">Clear</a>') % ('?' + urlencode(dict(base, page=page), doseq=True)) if selected else Markup('')
+    return Markup(
+        '<div class="pf" data-pf><button type="button" class="pf-btn%s" data-pf-toggle aria-haspopup="listbox" aria-expanded="false" title="Filter by party">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>'
+        '<span class="pf-label">%s</span><svg class="pf-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
+        '<form method="get" class="pf-pop" data-pf-form hidden>%s'
+        '<label class="pf-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
+        '<input type="text" name="party" value="%s" placeholder="Search party" maxlength="100" autocomplete="off" data-pf-input></label>'
+        '<ul class="pf-list" role="listbox" data-pf-list>%s</ul><p class="pf-empty" data-pf-empty hidden>No matching party. Press Enter to search.</p>%s</form></div>'
+    ) % (' on' if selected else '', selected or 'All Parties', hidden, selected or '', items, clear)
+
+
 def register(app):
     app.jinja_env.globals.update(
+        party_filter=party_filter,
         icon=icon,
         start_form=start_form,
         field=field,
