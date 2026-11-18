@@ -144,7 +144,7 @@ def ctx_lead(u, all_access):
 
 def ctx_customers(u, all_access):
     from .customers import customer_context
-    return customer_context(request.args)
+    return customer_context(request.args, None if all_access else int(u['id']))
 
 
 def ctx_lead_create(u, all_access):

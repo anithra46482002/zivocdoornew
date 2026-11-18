@@ -454,6 +454,7 @@ def _qt_schedule(u):
              [order['salesman_id'], oid, order['lead_id'], title, stamp])
     wf_log(oid, u, 'survey', 'Survey scheduled for ' + moment.strftime('%d-%m-%Y %I:%M %p') + '.')
     db.commit()
+    session['quote_to_list'] = 1
     return True
 
 
