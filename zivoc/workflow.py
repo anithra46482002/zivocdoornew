@@ -284,6 +284,7 @@ def _insert_sql(table, columns, leading=()):
 
 def _survey_entries(raw, items, strict):
     units = [(item, n) for item in items for n in range(1, max(1, int(item['quantity'])) + 1)]
+    entries = []
     for item, n in units:
         row = raw.get('%d-%d' % (int(item['id']), n))
         try:
