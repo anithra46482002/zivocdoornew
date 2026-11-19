@@ -74,6 +74,8 @@
 {{ start_form("receipt_request", "qt-dialog-form") }}<input type="hidden" name="order_id" value="{{ edit['order']['id'] }}">
 <div class="qt-dialog-head"><h3 id="qt-receipt-request-title">Request receipt</h3><button type="button" class="qt-dialog-x" data-qt-close aria-label="Close">&#10005;</button></div>
 <p class="qt-confirm-text">Send a receipt request to the finance team for this order?</p>
+<label>Mode of payment<select name="payment_method" required>{% for m in rc_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></label>
+<label>Amount<input type="number" name="amount" min="0.01" step="0.01" placeholder="0.00" required></label>
 <p class="qt-voucher">Order No : <strong>#{{ '%04d' % edit['order']['id'] }}</strong></p>
 <div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">Yes, request</button></div>
 </form></dialog>{% endif %}
@@ -81,7 +83,7 @@
 {{ start_form("receipt_generate", "qt-dialog-form") }}<input type="hidden" name="order_id" value="{{ edit['order']['id'] }}">
 <div class="qt-dialog-head"><h3 id="qt-receipt-generate-title">Generate receipt</h3><button type="button" class="qt-dialog-x" data-qt-close aria-label="Close">&#10005;</button></div>
 <p class="qt-voucher">Order No : <strong>#{{ '%04d' % edit['order']['id'] }}</strong></p>
-<label>Payment method<select name="payment_method" required>{% for m in rc_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></label>
+<label>Payment method<select name="payment_method" required>{% for m in rc_methods %}<option value="{{ m }}"{{ ' selected' if rc and rc['req_method'] == m else '' }}>{{ m }}</option>{% endfor %}</select></label>
 <label>Amount<input type="number" name="amount" min="0.01" step="0.01" value="{{ '%.2f' % (rc_amount or 0) if rc_amount else '' }}" required></label>
 <label>Received for<input type="text" name="received_for" maxlength="150" value="Order #{{ '%04d' % edit['order']['id'] }}" required></label>
 <div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">Generate</button></div>

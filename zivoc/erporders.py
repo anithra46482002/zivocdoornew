@@ -34,7 +34,7 @@ def _error(response):
                 text = ''
         if not text and body.get('exception'):
             text = str(body['exception'])
-    return ('ERPNext rejected the sales order (HTTP %d). ' % response.status_code + text[:300]).strip()
+    return ('ERPNext rejected the request (HTTP %d). ' % response.status_code + text[:300]).strip()
 
 
 def _call(method, path, **kwargs):
@@ -150,4 +150,74 @@ def push_sales_order(oid, role=None):
             log.exception('Could not remove draft sales order %s', name)
         raise
     db.q('UPDATE orders SET erp_sales_order=%s WHERE id=%s', [name, oid])
+    return name
+
+
+def _mode_account(mode, company, fallback):
+    doc = _call('GET', '/api/resource/Mode of Payment/' + mode).get('data') or {}
+    for row in doc.get('accounts') or []:
+        if row.get('company') == company and row.get('default_account'):
+            return row['default_account']
+    return fallback
+
+
+def push_payment_entry(order, requester, method, amount, number):
+    if not config.ERP_TOKEN or not config.ERP_BASE_URL:
+        raise AppError('ERPNext is not configured.')
+    company = config.ERP_COMPANY
+    sales_order = {}
+    if order.get('erp_sales_order'):
+        sales_order = _call('GET', '/api/resource/Sales Order/' + order['erp_sales_order']).get('data') or {}
+        company = company or sales_order.get('company')
+    if not company:
+        raise AppError('ERPNext company could not be determined for this order.')
+    info = _call('GET', '/api/resource/Company/' + company).get('data') or {}
+    receivable = info.get('default_receivable_account')
+    if method == 'Cash':
+        account = _mode_account('Cash', company, info.get('default_cash_account'))
+        mode = 'Cash'
+    else:
+        account = config.ERP_BANK_ACCOUNT
+        mode = 'Cheque' if method == 'Cheque' else 'Wire Transfer'
+    if not receivable or not account:
+        raise AppError('ERPNext accounts for this payment are not configured.')
+    paid = round(float(amount), 2)
+    today = str(now().date())
+    payload = {
+        'doctype': 'Payment Entry',
+        'payment_type': 'Receive',
+        'company': company,
+        'posting_date': today,
+        'party_type': 'Customer',
+        'party': _customer(order['customer'], GROUP_BY_ROLE.get(requester['role'])),
+        'mode_of_payment': mode,
+        'paid_from': receivable,
+        'paid_to': account,
+        'paid_amount': paid,
+        'received_amount': paid,
+        'description': 'payment entry from %s for %s posted from dashboard' % (requester['name'], order['customer']),
+    }
+    if method != 'Cash':
+        payload['reference_no'] = number
+        payload['reference_date'] = today
+    if sales_order.get('name'):
+        due = float(sales_order.get('grand_total') or 0) - float(sales_order.get('advance_paid') or 0)
+        allocated = round(min(paid, due), 2)
+        if allocated > 0:
+            payload['references'] = [{
+                'reference_doctype': 'Sales Order', 'reference_name': sales_order['name'],
+                'total_amount': float(sales_order.get('grand_total') or 0), 'outstanding_amount': due, 'allocated_amount': allocated,
+            }]
+    draft = _call('POST', '/api/resource/Payment Entry', json=payload).get('data') or {}
+    name = draft.get('name')
+    if not name:
+        raise AppError('ERPNext did not return a payment entry.')
+    try:
+        _call('POST', '/api/method/frappe.client.submit', json={'doc': draft})
+    except AppError:
+        try:
+            requests.delete(config.ERP_BASE_URL + '/api/resource/Payment Entry/' + name, headers=_headers(), timeout=(5, 20))
+        except requests.RequestException:
+            log.exception('Could not remove draft payment entry %s', name)
+        raise
     return name

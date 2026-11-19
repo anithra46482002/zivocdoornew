@@ -297,6 +297,9 @@ def receipt_ensure():
         'payment_method VARCHAR(30) NULL, amount DECIMAL(14,2) NULL, received_for VARCHAR(150) NULL, generated_by INT NULL, generated_at DATETIME NULL, '
         'pdf_file VARCHAR(190) NULL, UNIQUE KEY receipt_order (order_id))'
     )
+    for column, ddl in (('req_method', 'VARCHAR(30) NULL'), ('req_amount', 'DECIMAL(14,2) NULL'), ('erp_payment_entry', 'VARCHAR(60) NULL')):
+        if not db.one('SHOW COLUMNS FROM order_receipts LIKE %s', [column]):
+            db.q('ALTER TABLE order_receipts ADD COLUMN ' + column + ' ' + ddl)
 
 
 def permission_ensure():
