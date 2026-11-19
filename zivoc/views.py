@@ -258,7 +258,7 @@ def ctx_orders(u, all_access):
             row['operation'] = STAGES.get(row['stage'], row['stage'])
     keep = {key: value for key, value in (('from', date_from), ('to', date_to), ('stage', stage), ('search', search), ('limit', limit), ('tab', tab), ('role', role), ('party', party)) if value not in ('', None)}
     return {
-        'request_lead': lead_id, 'orders': orders, 'f_from': date_from, 'f_to': date_to, 'f_stage': stage, 'f_search': search, 'f_role': role, 'roles': roles, 'f_party': party, 'parties': parties, 'f_limit': limit, 'o_tab': tab,
+        'request_lead': lead_id, 'orders': orders, 'f_from': date_from, 'f_to': date_to, 'f_stage': stage, 'f_search': search, 'f_role': role, 'role_base': urlencode({k: v for k, v in keep.items() if k != 'role'}, doseq=True), 'roles': roles, 'f_party': party, 'parties': parties, 'f_limit': limit, 'o_tab': tab,
         'o_count': count, 'o_amount': float(count_row['amount']), 'o_qty': float(qty_row['qty']), 'o_page': page_no, 'o_pages': pages,
         'o_offset': offset, 'o_query': urlencode(keep, doseq=True), 'o_range': bool(date_from or date_to), 'op_filters': op_filters,
     }
@@ -657,7 +657,7 @@ def ctx_quotations(u):
         'listing': listing[offset:offset + size], 'listing_error': error, 'export_query': urlencode(keep, doseq=True), 'q_count': count, 'q_page': page_no,
         'q_pages': pages, 'q_offset': offset, 'q_limit': limit, 'q_keep': keep, 'q_query': urlencode(dict(keep, limit=limit), doseq=True), 'survey_opts': survey_opts, 'f_survey': surveys,
         'q_amount': sum(float(row['grand_total']) for row in listing), 'q_qty': sum(float(row['total_quantity']) for row in listing),
-        'q_range': bool(keep.get('from') or keep.get('to')), 'roles': roles, 'f_role': keep.get('role', ''), 'parties': parties,
+        'q_range': bool(keep.get('from') or keep.get('to')), 'roles': roles, 'f_role': keep.get('role', ''), 'role_base': urlencode({k: v for k, v in keep.items() if k != 'role'}, doseq=True), 'parties': parties,
     }
 
 

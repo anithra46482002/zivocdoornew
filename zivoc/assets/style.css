@@ -626,3 +626,4 @@ button.rp-sum{cursor:pointer;min-width:210px}
 .pf-empty{margin:10px 4px 2px;font-size:13px;color:#7a7a8c}
 .pf-clear{display:block;margin:10px 4px 2px;font-size:13px;font-weight:700;color:#4a2ee8}
 @media(max-width:700px){.pf-btn{height:42px;max-width:150px;padding:0 12px}}
+.rt-tabs{justify-content:flex-start;margin:0 0 12px;overflow-x:auto}.rt-tabs .ld-tab{padding:8px 16px}
