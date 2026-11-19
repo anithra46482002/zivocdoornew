@@ -66,3 +66,17 @@ POS_DB_USER = _env('ZIVOC_POS_DB_USER')
 POS_DB_PASSWORD = _env('ZIVOC_POS_DB_PASSWORD')
 POS_ERP_TOKEN = _env('ZIVOC_POS_ERP_TOKEN')
 POS_DEFAULT_PASSWORD_HASH = _env('ZIVOC_POS_DEFAULT_PASSWORD_HASH')
+
+ERP_CGST_ACCOUNT = _env('ZIVOC_ERP_CGST_ACCOUNT', 'Output tax-CGST - ACC-JV')
+ERP_SGST_ACCOUNT = _env('ZIVOC_ERP_SGST_ACCOUNT', 'Output tax-SGST - ACC-JV')
+
+INVOICE = {
+    'name': _env('ZIVOC_INVOICE_NAME', 'ZIVOC INFRA INDUSTRIES LLP'),
+    'address': [line for line in _env('ZIVOC_INVOICE_ADDRESS', 'Ward No. 18, Building Door No.|9A, Shanthi Nagar,|C K Para Road, Vadakkumbram, Edayur North,|Malappuram, Kerala - 676552|STATE : Kerala, CODE : 32').split('|') if line.strip()],
+    'gstin': _env('ZIVOC_INVOICE_GSTIN', '32AAEFZ5765D1Z4'),
+    'email': _env('ZIVOC_INVOICE_EMAIL', 'zivocinfo@gmail.com'),
+    'web': _env('ZIVOC_INVOICE_WEB', 'https://zivoc.in'),
+    'hsn': _env('ZIVOC_INVOICE_HSN', '39252000'),
+    'uom': _env('ZIVOC_INVOICE_UOM', 'Nos'),
+    'bank': [line for line in _env('ZIVOC_INVOICE_BANK', 'Account Name : ZIVOC INFRA INDUSTRIES LLP|Account No : 50200126122755|IFSC : HDFC0008431|Bank & Branch : HDFC, VENGARA').split('|') if line.strip()],
+}

@@ -310,6 +310,18 @@ def erp_sales_ensure():
     )
 
 
+def invoice_ensure():
+    columns = (
+        ('status', "VARCHAR(20) NOT NULL DEFAULT 'approved'"), ('approved_by', 'INT NULL'), ('approved_at', 'DATETIME NULL'),
+        ('invoice_date', 'DATE NULL'), ('erp_sales_invoice', 'VARCHAR(140) NULL'), ('snapshot', 'MEDIUMTEXT NULL'),
+    )
+    for column, definition in columns:
+        if not db.one('SHOW COLUMNS FROM invoices LIKE %s', [column]):
+            db.q('ALTER TABLE invoices ADD COLUMN `' + column + '` ' + definition)
+    if not db.one("SHOW INDEX FROM invoices WHERE Key_name='invoice_status'"):
+        db.q('ALTER TABLE invoices ADD KEY invoice_status (status)')
+
+
 def permission_ensure():
     db.q(
         'CREATE TABLE IF NOT EXISTS role_permissions (role VARCHAR(20) NOT NULL, nav_key VARCHAR(40) NOT NULL, visible TINYINT(1) NOT NULL DEFAULT 1, '
@@ -347,6 +359,7 @@ def ensure_all():
         permission_ensure()
         erp_order_ensure()
         erp_sales_ensure()
+        invoice_ensure()
         from .leadcrm import ensure as crm_ensure
         crm_ensure()
 

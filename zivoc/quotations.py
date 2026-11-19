@@ -132,8 +132,6 @@ def qt_action(action, u):
         return _qt_duplicate(u)
     if action == 'qt_approve':
         return _qt_approve(u)
-    if action == 'qt_invoice':
-        return _qt_invoice(u)
 
     if action != 'qt_create':
         return False
@@ -340,7 +338,7 @@ def qt_edit_data(u, oid):
         'order': order, 'quote': quote, 'survey': survey, 'survey_state': state, 'survey_done': done,
         'approval_status': order.get('approval_status'), 'approver': approver, 'converted': bool(quote.get('converted_at')), 'voucher': 'ZIV-Q-' + str(quote['quote_date'])[:4] + '-' + str(int(quote['id'])).zfill(5),
         'old': old,
-        'invoice': db.one('SELECT id,invoice_no FROM invoices WHERE order_id=%s', [oid]),
+        'invoice': db.one('SELECT id,invoice_no,status FROM invoices WHERE order_id=%s', [oid]),
         'commission': calculate(order) if order.get('approval_status') == 'approved' else None,
     }
 
@@ -502,34 +500,6 @@ def _qt_approve(u):
         raise AppError('This order is not awaiting approval.')
     db.q("UPDATE orders SET approval_status='approved',approved_by=%s,approved_at=NOW() WHERE id=%s AND approval_status='awaiting'", [u['id'], oid])
     wf_log(oid, u, order['stage'], 'Order approved by ' + str(u['name']) + '.')
-    db.commit()
-    return True
-
-
-def _qt_invoice(u):
-    require_admin(u)
-    oid = wf_id('order_id')
-    db.begin()
-    order = db.one('SELECT * FROM orders WHERE id=%s FOR UPDATE', [oid])
-    if not order:
-        raise AppError('Order unavailable.')
-    if order.get('approval_status') != 'approved':
-        raise AppError('Approve the order before creating an invoice.')
-    if db.one('SELECT id FROM invoices WHERE order_id=%s', [oid]):
-        raise AppError('An invoice already exists for this order.')
-    calc = calculate(order)
-    quote = db.one('SELECT grand_total FROM wf_quotations WHERE order_id=%s', [oid])
-    if not calc or not quote:
-        raise AppError('Quotation unavailable.')
-    amount = calc['amount'] if calc['eligible'] else 0
-    db.q('INSERT INTO invoices(order_id,invoice_no,quantity,subtotal,discount,grand_total,commission_amount,created_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)',
-         [oid, '', calc['quantity'], calc['subtotal'], calc['discount'], quote['grand_total'], amount, u['id']])
-    invoice_id = int(db.insert_id())
-    number = 'INV-%s-%s' % (now().strftime('%Y'), str(invoice_id).zfill(5))
-    db.q('UPDATE invoices SET invoice_no=%s WHERE id=%s', [number, invoice_id])
-    if calc['eligible']:
-        attach_invoice(order, calc, invoice_id)
-    wf_log(oid, u, order['stage'], 'Invoice ' + number + ' created.')
     db.commit()
     return True
 

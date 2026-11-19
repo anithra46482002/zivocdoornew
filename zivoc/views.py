@@ -26,13 +26,14 @@ from .quotations import qt_edit_data, qt_failed_form, qt_listing, qt_quote_rows
 from .delivery import ctx_delivery, delivery_dialog_ctx
 from .vehicles import ctx_vehicles
 from .receipts import ctx_order_receipts, receipt_dialog_ctx, receipt_file
+from .invoices import ctx_sales_invoices, invoice_file
 from .erpsales import ctx_sales_orders
 from .permissions import ctx_permissions, eligible, sidebar
 from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf_latest_drawing, wf_measurements, wf_quote_number, wf_quote_status,
                        wf_ready, wf_survey)
 
 ALLOWED_PAGES = ('home', 'leads', 'lead', 'customers', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
-                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'commission_approvals', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'sales_orders', 'permission_manager')
+                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'commission_approvals', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'sales_orders', 'sales_invoices', 'permission_manager')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('delivery', 'Delivery'), ('vehicles', 'Vehicle management'), ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
@@ -811,6 +812,8 @@ def build_context(u, page):
         ctx.update(ctx_order_receipts(u, all_access))
     elif page == 'sales_orders':
         ctx.update(ctx_sales_orders(u, all_access))
+    elif page == 'sales_invoices':
+        ctx.update(ctx_sales_invoices(u, all_access))
     elif page == 'permission_manager':
         ctx.update(ctx_permissions(u))
     elif page in ('quotations', 'order_forms'):
@@ -850,6 +853,8 @@ def index():
     if page == 'order_receipts' and (not u or not eligible(u['role'], 'order_receipts')):
         page = 'home'
     if page == 'sales_orders' and (not u or not eligible(u['role'], 'sales_orders')):
+        page = 'home'
+    if page == 'sales_invoices' and (not u or not eligible(u['role'], 'sales_invoices')):
         page = 'home'
     if page == 'commission_approvals' and (not u or not eligible(u['role'], 'commission_approvals')):
         page = 'home'
@@ -1241,6 +1246,7 @@ def register(app):
     app.add_url_rule('/avatar', 'avatar', avatar)
     app.add_url_rule('/workflow-file', 'workflow_file', workflow_file)
     app.add_url_rule('/receipt-file', 'receipt_file', receipt_file)
+    app.add_url_rule('/invoice-file', 'invoice_file', invoice_file)
     app.add_url_rule('/quotations-export', 'quotations_export', quotations_export)
     app.add_url_rule('/install', 'install', install, methods=['GET', 'POST'])
     app.add_url_rule('/pos-sync', 'pos_sync', pos_sync, methods=['GET', 'POST'])

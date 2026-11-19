@@ -221,3 +221,84 @@ def push_payment_entry(order, requester, method, amount, number):
             log.exception('Could not remove draft payment entry %s', name)
         raise
     return name
+
+
+def _so_links(sales_order):
+    if not sales_order:
+        return {}
+    try:
+        doc = _call('GET', '/api/resource/Sales Order/' + sales_order).get('data') or {}
+    except AppError:
+        return {}
+    links = {}
+    for row in doc.get('items') or []:
+        links.setdefault(row.get('item_code'), []).append(row.get('name'))
+    return links
+
+
+def sales_invoice_payload(order, data, customer, requester_role):
+    day = str(data['date'])
+    links = _so_links(order.get('erp_sales_order'))
+    items = []
+    for line in data['lines']:
+        if not line.get('item_code'):
+            continue
+        item = {'item_code': line['item_code'], 'qty': float(line['qty']), 'rate': float(line['rate_exact'])}
+        pool = links.get(line['item_code'])
+        if pool:
+            item['sales_order'] = order['erp_sales_order']
+            item['so_detail'] = pool.pop(0)
+        items.append(item)
+    payload = {
+        'doctype': 'Sales Invoice',
+        'customer': customer,
+        'posting_date': day,
+        'set_posting_time': 1,
+        'due_date': day,
+        'update_stock': 0,
+        'items': items,
+        'remarks': 'Invoice %s posted from dashboard for order #%04d' % (data['number'], int(order['id'])),
+    }
+    if config.ERP_COMPANY:
+        payload['company'] = config.ERP_COMPANY
+    if float(data['discount']) > 0:
+        payload['apply_discount_on'] = 'Net Total'
+        payload['discount_amount'] = float(data['discount'])
+    taxes = []
+    for key, label in (('installation', 'Installation'), ('transport', 'Transport'), ('additional', 'Additional charges')):
+        amount = float(data['charges'].get(key) or 0)
+        if amount > 0:
+            if not config.ERP_CHARGES_ACCOUNT:
+                raise AppError('ERPNext charges account is not configured.')
+            taxes.append({'charge_type': 'Actual', 'account_head': config.ERP_CHARGES_ACCOUNT, 'description': label, 'tax_amount': amount})
+    if float(data['cgst']) > 0:
+        rate = '%g' % (float(data['tax_rate']) / 2)
+        taxes.append({'charge_type': 'Actual', 'account_head': config.ERP_CGST_ACCOUNT, 'description': 'CGST @ ' + rate + '%', 'tax_amount': float(data['cgst'])})
+        taxes.append({'charge_type': 'Actual', 'account_head': config.ERP_SGST_ACCOUNT, 'description': 'SGST @ ' + rate + '%', 'tax_amount': float(data['sgst'])})
+    if taxes:
+        payload['taxes'] = taxes
+    return payload
+
+
+def push_sales_invoice(order, data, requester):
+    if not config.ERP_TOKEN or not config.ERP_BASE_URL:
+        raise AppError('ERPNext is not configured.')
+    if any(not line.get('item_code') for line in data['lines'] if line.get('product')):
+        raise AppError('Quotation items are not linked to ERPNext products.')
+    customer = _customer(order['customer'], GROUP_BY_ROLE.get((requester or {}).get('role')))
+    payload = sales_invoice_payload(order, data, customer, (requester or {}).get('role'))
+    if not payload['items']:
+        raise AppError('Invoice has no ERPNext items.')
+    draft = _call('POST', '/api/resource/Sales Invoice', json=payload).get('data') or {}
+    name = draft.get('name')
+    if not name:
+        raise AppError('ERPNext did not return a sales invoice.')
+    try:
+        _call('POST', '/api/method/frappe.client.submit', json={'doc': draft})
+    except AppError:
+        try:
+            requests.delete(config.ERP_BASE_URL + '/api/resource/Sales Invoice/' + name, headers=_headers(), timeout=(5, 20))
+        except requests.RequestException:
+            log.exception('Could not remove draft sales invoice %s', name)
+        raise
+    return name

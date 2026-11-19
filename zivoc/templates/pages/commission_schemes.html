@@ -24,7 +24,7 @@
 {% else %}<tr><td colspan="3" class="muted">No salesmen yet.</td></tr>{% endfor %}
 </tbody></table></div></section>
 {% else %}
-<section class="card cm-card"><div class="cm-bar"><div><h2>Commission Reports</h2><p class="muted">Commission is created when an admin issues an invoice.</p></div></div>
+<section class="card cm-card"><div class="cm-bar"><div><h2>Commission Reports</h2><p class="muted">Commission is created when finance approves an invoice.</p></div></div>
 <div class="table-scroll"><table class="cm-table"><thead><tr><th>Salesman</th><th>Invoices</th><th>Total commission</th><th>Pending payout</th></tr></thead><tbody>
 {% for r in cm_reports['summary'] %}<tr><td><strong>{{ r['name'] }}</strong></td><td>{{ r['orders'] }}</td><td>{{ money(r['total']) }}</td><td>{{ money(r['pending']) }}</td></tr>{% else %}<tr><td colspan="4" class="muted">No data.</td></tr>{% endfor %}
 </tbody></table></div>
