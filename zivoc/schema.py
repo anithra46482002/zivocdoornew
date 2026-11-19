@@ -302,6 +302,14 @@ def receipt_ensure():
             db.q('ALTER TABLE order_receipts ADD COLUMN ' + column + ' ' + ddl)
 
 
+def erp_sales_ensure():
+    db.q(
+        'CREATE TABLE IF NOT EXISTS erp_sales_orders (name VARCHAR(140) NOT NULL PRIMARY KEY, grand_total DECIMAL(14,2) NOT NULL DEFAULT 0, '
+        "advance_paid DECIMAL(14,2) NOT NULL DEFAULT 0, status VARCHAR(60) NULL, docstatus TINYINT NOT NULL DEFAULT 0, "
+        'synced_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)'
+    )
+
+
 def permission_ensure():
     db.q(
         'CREATE TABLE IF NOT EXISTS role_permissions (role VARCHAR(20) NOT NULL, nav_key VARCHAR(40) NOT NULL, visible TINYINT(1) NOT NULL DEFAULT 1, '
@@ -338,6 +346,7 @@ def ensure_all():
         receipt_ensure()
         permission_ensure()
         erp_order_ensure()
+        erp_sales_ensure()
         from .leadcrm import ensure as crm_ensure
         crm_ensure()
 
