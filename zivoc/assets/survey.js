@@ -51,9 +51,9 @@ function refresh(){
 }
 function render(){
  const pill=pills[current];
- countEl.textContent='ITEM '+(current+1)+' OF '+total;
+ countEl.textContent='SURVEY '+(current+1)+' OF '+total;
  nameEl.textContent=pill.dataset.name;
- qtyEl.textContent='Quantity '+pill.dataset.qty+(Number(pill.dataset.qty)>1?' · these measurements apply to every door of this item.':'');
+ qtyEl.textContent=Number(pill.dataset.qty)>1?'Door '+pill.dataset.unitNo+' of '+pill.dataset.qty:'Quantity 1';
  Object.keys(inputs).forEach(k=>{inputs[k].value=k==='room'?field(current,k).value:toCm(field(current,k).value,current);});
  radios.forEach(r=>{r.checked=r.value===field(current,'hinge').value;});
  showError('');

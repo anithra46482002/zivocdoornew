@@ -384,7 +384,7 @@ def ctx_survey(u, all_access):
             raise AppError('Released orders are locked.')
         saved = {}
         for m in wf_measurements(oid):
-            saved.setdefault(int(m['order_item_id']), m)
+            saved.setdefault(int(m['order_item_id']), []).append(m)
         def side(m, key, fallback):
             if not m:
                 return ''
@@ -395,23 +395,28 @@ def ctx_survey(u, all_access):
             return ('%g' % value) if value > 0 else ''
         items = []
         for item in wf_items(oid):
-            m = saved.get(int(item['id']))
-            items.append({
-                'id': int(item['id']), 'name': item['name'], 'quantity': int(item['quantity']),
-                'top': side(m, 'side_top', 'opening_width'), 'bottom': side(m, 'side_bottom', 'opening_width'),
-                'left': side(m, 'side_left', 'opening_height'), 'right': side(m, 'side_right', 'opening_height'),
-                'inner': (m.get('inner_detail') or '') if m else '',
-                'room': ('' if (m.get('location') or '').startswith('Survey ') else (m.get('location') or '')) if m else '',
-                'hinge': m['direction'] if m else '',
-                'brand_id': int(m['handle_brand_id']) if m and m.get('handle_brand_id') else '',
-                'brand': (m.get('handle_brand') or '') if m else '',
-                'frame': (m.get('frame_mode') or 'frame') if m else 'frame', 'unit': (m.get('display_unit') or 'cm') if m else 'cm',
-            })
+            rows = saved.get(int(item['id']), [])
+            qty = max(1, int(item['quantity']))
+            for n in range(qty):
+                m = rows[n] if n < len(rows) else None
+                items.append({
+                    'id': int(item['id']), 'key': '%d-%d' % (int(item['id']), n + 1), 'unit_no': n + 1, 'units': qty,
+                    'name': item['name'], 'quantity': qty,
+                    'top': side(m, 'side_top', 'opening_width'), 'bottom': side(m, 'side_bottom', 'opening_width'),
+                    'left': side(m, 'side_left', 'opening_height'), 'right': side(m, 'side_right', 'opening_height'),
+                    'inner': (m.get('inner_detail') or '') if m else '',
+                    'room': ('' if (m.get('location') or '').startswith('Survey ') else (m.get('location') or '')) if m else '',
+                    'hinge': m['direction'] if m else '',
+                    'brand_id': int(m['handle_brand_id']) if m and m.get('handle_brand_id') else '',
+                    'brand': (m.get('handle_brand') or '') if m else '',
+                    'frame': (m.get('frame_mode') or 'frame') if m else 'frame', 'unit': (m.get('display_unit') or 'cm') if m else 'cm',
+                })
         start = 0
         wanted = to_int(request.args.get('item', 0))
         for index, item in enumerate(items):
             if item['id'] == wanted:
                 start = index
+                break
         brands = [{'id': int(b['id']), 'name': b['name'], 'company': b['company'] or '', 'details': b['details'] or '', 'image': ('/brand-image?id=%d' % int(b['id'])) if b.get('image') else ''} for b in dh_brands(True)]
         return {'error': None, 'o': o, 'survey_items': items, 'survey_start': start, 'handle_brands': brands, 'survey_status': wf_survey(oid)['status']}
     except Exception as exc:

@@ -283,9 +283,9 @@ def _insert_sql(table, columns, leading=()):
 
 
 def _survey_entries(raw, items, strict):
-    entries = []
-    for item in items:
-        row = raw.get(str(item['id']))
+    units = [(item, n) for item in items for n in range(1, max(1, int(item['quantity'])) + 1)]
+    for item, n in units:
+        row = raw.get('%d-%d' % (int(item['id']), n))
         try:
             if not isinstance(row, dict):
                 raise AppError('Complete the survey for every item.')
@@ -314,21 +314,21 @@ def _survey_entries(raw, items, strict):
             if strict:
                 raise
             continue
-        entries.append((item, sides, inner, hinge, brand, frame_mode, display_unit, room))
+        entries.append((item, sides, inner, hinge, brand, frame_mode, display_unit, room, n))
     return entries
 
 
 def _survey_store(oid, entries):
     existing = {}
     for row in db.rows('SELECT id,order_item_id FROM wf_measurements WHERE order_id=%s ORDER BY id', [oid]):
-        existing.setdefault(int(row['order_item_id']), int(row['id']))
-    for item, sides, inner, hinge, brand, frame_mode, display_unit, room in entries:
+        existing.setdefault(int(row['order_item_id']), []).append(int(row['id']))
+    for item, sides, inner, hinge, brand, frame_mode, display_unit, room, unit_no in entries:
         length = sides['top']
         height = sides['left']
         values = {
             'opening_width': length, 'opening_height': height, 'wall_thickness': 0,
             'frame_width': length, 'frame_height': height, 'shutter_width': length, 'shutter_height': height,
-            'direction': hinge, 'opening_type': 'Inward', 'location': room or 'Survey completed', 'quantity': int(item['quantity']),
+            'direction': hinge, 'opening_type': 'Inward', 'location': room or 'Survey completed', 'quantity': 1,
             'side_top': '%g' % sides['top'], 'side_bottom': '%g' % sides['bottom'],
             'side_left': '%g' % sides['left'], 'side_right': '%g' % sides['right'],
             'inner_detail': inner,
@@ -337,7 +337,9 @@ def _survey_store(oid, entries):
         }
         columns = list(values.keys())
         params = [values[key] for key in columns]
-        record_id = existing.get(int(item['id']))
+        slots = existing.get(int(item['id']), [])
+        record_id = slots[unit_no - 1] if unit_no <= len(slots) else None
+
         if record_id:
             db.q('UPDATE wf_measurements SET ' + ','.join(key + '=%s' for key in columns) + ',active=1 WHERE id=%s AND order_id=%s',
                  params + [record_id, oid])
