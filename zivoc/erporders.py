@@ -236,6 +236,12 @@ def _so_links(sales_order):
     return links
 
 
+def invoice_document(name):
+    if not name:
+        return {}
+    return _call('GET', '/api/resource/Sales Invoice/' + requests.utils.quote(str(name), safe='')).get('data') or {}
+
+
 def invoice_details(names):
     names = [n for n in names if n]
     if not names:

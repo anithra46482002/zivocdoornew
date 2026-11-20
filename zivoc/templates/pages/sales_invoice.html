@@ -1,0 +1,31 @@
+<div class="page-heading"><div><h1>{{ sid['name'] if sid else ((sid_row['erp_sales_invoice'] if sid_row and sid_row['erp_sales_invoice'] else 'Sales Invoice')) }}</h1></div><a href="?page=sales_invoices">Sales Invoices →</a></div>
+{% if sid_error %}<p class="notice error">{{ sid_error }}</p>
+{% else %}
+<section class="card zf-card si-detail">
+<div class="zf-title-row"><p class="zf-title"><span>Sales Invoice</span> Details :</p><span class="dl-badge">{{ sid.get('status') or '-' }}</span>
+{% if sid_row['status'] == 'approved' %}<div class="qt-menu" data-qt-menu><button type="button" class="qt-menu-btn" data-qt-menu-btn aria-haspopup="true" aria-expanded="false" aria-label="Invoice actions" title="Invoice actions"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button><div class="qt-menu-list" data-qt-menu-list hidden role="menu"><a role="menuitem" target="_blank" rel="noopener" href="/invoice-file?id={{ sid_row['id'] }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Print PDF</span></a></div></div>{% endif %}</div>
+<dl class="si-grid">
+{% for label, value in [('Company', sid.get('company')), ('Customer', sid.get('customer_name') or sid.get('customer')), ('Posting Date', sid.get('posting_date_fmt')), ('Posting Time', sid.get('posting_time_fmt')), ('Payment Due Date', sid.get('due_date_fmt')), ('Update Stock', 'Yes' if sid.get('update_stock') else 'No')] %}<div><dt>{{ label }}</dt><dd>{{ value or '-' }}</dd></div>{% endfor %}
+</dl>
+<h3 class="si-sub">Items</h3>
+<div class="table-scroll"><table class="ol-table si-items"><thead><tr><th>#</th><th>Item</th><th>Quantity</th><th>Rate</th><th>Amount</th><th>Warehouse</th></tr></thead>
+<tbody>{% for it in sid.get('items') or [] %}<tr><td>{{ loop.index }}</td><td class="ol-left">{{ it.get('item_name') or it.get('item_code') }}{% if it.get('item_code') and it.get('item_name') and it.get('item_code') != it.get('item_name') %}<br><span class="muted">{{ it.get('item_code') }}</span>{% endif %}</td><td>{{ '%g' % (it.get('qty') or 0) }}{% if it.get('uom') %} {{ it.get('uom') }}{% endif %}</td><td>{{ '%.2f' % (it.get('rate') or 0) }}</td><td>{{ '%.2f' % (it.get('amount') or 0) }}</td><td>{{ it.get('warehouse') or '-' }}</td></tr>{% else %}<tr><td colspan="6" class="muted">No items.</td></tr>{% endfor %}</tbody></table></div>
+<div class="si-totals">
+<div><span>Total Quantity</span><strong>{{ '%g' % (sid.get('total_qty') or 0) }}</strong></div>
+<div><span>Total Amount</span><strong>{{ '%.2f' % (sid.get('total') or 0) }}</strong></div>
+{% if sid.get('discount_amount') %}<div><span>Discount</span><strong>- {{ '%.2f' % sid.get('discount_amount') }}</strong></div>{% endif %}
+{% if sid.get('net_total') is not none and sid.get('net_total') != sid.get('total') %}<div><span>Net Total</span><strong>{{ '%.2f' % sid.get('net_total') }}</strong></div>{% endif %}
+{% for tx in sid.get('taxes') or [] %}<div><span>{{ tx.get('description') or tx.get('account_head') }}</span><strong>{{ '%.2f' % (tx.get('tax_amount') or 0) }}</strong></div>{% endfor %}
+<div class="si-strong"><span>Grand Total</span><strong>{{ '%.2f' % (sid.get('grand_total') or 0) }}</strong></div>
+<div><span>Rounding Adjustment</span><strong>{{ '%.2f' % (sid.get('rounding_adjustment') or 0) }}</strong></div>
+<div class="si-strong"><span>Rounded Total</span><strong>{{ '%.2f' % (sid.get('rounded_total') or sid.get('grand_total') or 0) }}</strong></div>
+<div><span>Total Advance</span><strong>{{ '%.2f' % (sid.get('total_advance') or 0) }}</strong></div>
+<div class="si-strong"><span>Outstanding Amount</span><strong>{{ '%.2f' % (sid.get('outstanding_amount') or 0) }}</strong></div>
+</div>
+{% if sid.get('in_words') %}<p class="si-words"><span>Amount in words</span> {{ sid.get('in_words') }}</p>{% endif %}
+<h3 class="si-sub">More Information</h3>
+<dl class="si-grid">
+{% for label, value in [('Invoice ID', sid.get('name')), ('Currency', sid.get('currency')), ('Cost Center', sid.get('cost_center')), ('Customer Group', sid.get('customer_group')), ('Territory', sid.get('territory')), ('PO Number', sid.get('po_no')), ('Contact', sid.get('contact_display')), ('Contact Mobile', sid.get('contact_mobile')), ('Billing Address', (sid.get('address_display') or '')|replace('<br>', ', ')|striptags), ('Shipping Address', (sid.get('shipping_address') or '')|replace('<br>', ', ')|striptags), ('Paid Amount', ('%.2f' % sid.get('paid_amount')) if sid.get('paid_amount') else ''), ('Write Off Amount', ('%.2f' % sid.get('write_off_amount')) if sid.get('write_off_amount') else ''), ('Is Return', 'Yes' if sid.get('is_return') else ''), ('Remarks', sid.get('remarks')), ('Created', sid.get('creation_fmt'))] if value %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+</dl>
+</section>
+{% endif %}

@@ -2,6 +2,7 @@ import io
 import json
 import os
 import re
+from datetime import datetime
 from urllib.parse import urlencode
 
 from flask import Response, request, send_file, session
@@ -17,7 +18,7 @@ from reportlab.pdfgen import canvas
 from . import config, db
 from .commission import attach_invoice, calculate
 from .core import AppError, add_days, now, php_date, php_round
-from .erporders import invoice_details, push_sales_invoice
+from .erporders import invoice_details, invoice_document, push_sales_invoice
 from .helpers import owner, privileged, to_int, user, val
 from .workflow import wf_date, wf_id, wf_log
 
@@ -479,6 +480,47 @@ def ctx_sales_invoices(u, all_access):
             'si_status_options': list(STATUS_LABEL.items()), 'sif_status': f_status, 'sif_search': search, 'sif_party': party, 'sif_role': role,
             'sif_from': date_from, 'sif_to': date_to, 'sif_limit': limit, 'si_count': count, 'si_page': page_no, 'si_pages': pages, 'si_offset': offset,
             'si_query': urlencode(keep, doseq=True), 'si_role_base': urlencode({k: v for k, v in keep.items() if k != 'role'}, doseq=True)}
+
+
+def _fmt_date(value):
+    text = str(value or '')[:10]
+    try:
+        return datetime.strptime(text, '%Y-%m-%d').strftime('%d-%m-%Y')
+    except ValueError:
+        return text
+
+
+def _fmt_time(value):
+    text = str(value or '')[:8]
+    try:
+        return datetime.strptime(text, '%H:%M:%S').strftime('%I:%M %p')
+    except ValueError:
+        return text
+
+
+def ctx_sales_invoice(u, all_access):
+    iid = to_int(request.args.get('id', 0))
+    sql = 'SELECT i.id,i.status,i.invoice_no,i.erp_sales_invoice,o.customer FROM invoices i JOIN orders o ON o.id=i.order_id WHERE i.id=%s'
+    params = [iid]
+    if not privileged(u):
+        sql += ' AND (o.salesman_id=%s OR i.created_by=%s)'
+        params.extend([int(u['id']), int(u['id'])])
+    row = db.one(sql, params)
+    if not row:
+        return {'sid_row': None, 'sid': None, 'sid_error': 'Invoice unavailable.'}
+    if not row['erp_sales_invoice']:
+        return {'sid_row': row, 'sid': None, 'sid_error': 'This invoice has not been posted to ERPNext yet.'}
+    try:
+        doc = invoice_document(row['erp_sales_invoice'])
+    except AppError as error:
+        return {'sid_row': row, 'sid': None, 'sid_error': str(error)}
+    if not doc:
+        return {'sid_row': row, 'sid': None, 'sid_error': 'Invoice not found in ERPNext.'}
+    doc['posting_date_fmt'] = _fmt_date(doc.get('posting_date'))
+    doc['posting_time_fmt'] = _fmt_time(doc.get('posting_time'))
+    doc['due_date_fmt'] = _fmt_date(doc.get('due_date'))
+    doc['creation_fmt'] = (_fmt_date(doc.get('creation')) + ' ' + _fmt_time(str(doc.get('creation') or '')[11:19])).strip()
+    return {'sid_row': row, 'sid': doc, 'sid_error': ''}
 
 
 def invoice_file():
