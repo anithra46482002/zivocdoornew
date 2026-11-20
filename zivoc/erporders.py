@@ -236,6 +236,20 @@ def _so_links(sales_order):
     return links
 
 
+def invoice_details(names):
+    names = [n for n in names if n]
+    if not names:
+        return {}
+    try:
+        data = _call('GET', '/api/resource/Sales Invoice', params={
+            'filters': json.dumps([['name', 'in', names]]),
+            'fields': json.dumps(['name', 'customer_name', 'status', 'posting_date', 'due_date', 'grand_total']),
+            'limit_page_length': len(names)}).get('data') or []
+    except AppError:
+        return {}
+    return {d['name']: d for d in data}
+
+
 def sales_invoice_payload(order, data, customer, requester_role):
     day = str(data['date'])
     links = _so_links(order.get('erp_sales_order'))

@@ -17,7 +17,7 @@ from reportlab.pdfgen import canvas
 from . import config, db
 from .commission import attach_invoice, calculate
 from .core import AppError, add_days, now, php_date, php_round
-from .erporders import push_sales_invoice
+from .erporders import invoice_details, push_sales_invoice
 from .helpers import owner, privileged, to_int, user, val
 from .workflow import wf_date, wf_id, wf_log
 
@@ -465,7 +465,9 @@ def ctx_sales_invoices(u, all_access):
     tail = '' if limit == 'All' else ' LIMIT %d OFFSET %d' % (size, offset)
     rows = db.rows(
         'SELECT i.*,o.customer,o.phone,su.name salesman,su.role salesman_role,cu.name creator,au.name approver_name ' + base + clause + ' ORDER BY i.id DESC' + tail, params)
+    erp = invoice_details([r['erp_sales_invoice'] for r in rows])
     for row in rows:
+        row['erp'] = erp.get(row['erp_sales_invoice']) or {}
         row['label'] = STATUS_LABEL.get(row['status'], row['status'])
         row['shown_date'] = row['invoice_date'] or row['created_at']
     scope = '1=1' if privileged(u) else '(o.salesman_id=%d OR i.created_by=%d)' % (int(u['id']), int(u['id']))
