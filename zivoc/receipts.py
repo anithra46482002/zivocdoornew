@@ -113,8 +113,6 @@ def receipt_action(action, u):
             raise AppError('Only salesmen and freelancers can request a receipt.')
         oid = wf_id('order_id')
         order = owner('orders', oid, u)
-        if order.get('approval_status') != 'approved':
-            raise AppError('The order must be approved before requesting a receipt.')
         if receipt_for(oid):
             raise AppError('A receipt has already been requested for this order.')
         method = required('payment_method', 30)
