@@ -1,11 +1,13 @@
 import json
+import re
 from urllib.parse import urlencode
 
 import requests
 
 from . import config, db
 from .core import AppError
-from .helpers import to_int
+from .erporders import GROUP_BY_ROLE, _call, _ensure_group
+from .helpers import required, to_int, val
 
 PAGE_SIZE = 50
 GROUPS = ('freelancer-customer', 'on customer')
@@ -69,8 +71,10 @@ def customer_context(args, salesman_id=None):
     try:
         lead_names = None
         if salesman_id is not None:
+            _ensure_owner_table()
             found = db.rows("SELECT DISTINCT customer FROM orders WHERE salesman_id=%s AND customer IS NOT NULL AND customer<>''", [int(salesman_id)])
-            lead_names = [row['customer'] for row in found]
+            owned = db.rows('SELECT customer_name FROM customer_owners WHERE user_id=%s', [int(salesman_id)])
+            lead_names = sorted({row['customer'] for row in found} | {row['customer_name'] for row in owned})
         rows, total = fetch_customers(search, group, page, lead_names)
     except AppError as exc:
         error = str(exc)
@@ -80,3 +84,47 @@ def customer_context(args, salesman_id=None):
         'c_rows': rows, 'c_error': error, 'c_search': search, 'c_group': group, 'c_page': page, 'c_total': total, 'c_offset': (page - 1) * PAGE_SIZE,
         'c_next': has_next, 'c_query': urlencode(keep), 'C_GROUPS': GROUPS,
     }
+
+
+EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+PHONE_RE = re.compile(r'^\+?[\d\s-]{7,20}$')
+
+
+def _ensure_owner_table():
+    db.q('CREATE TABLE IF NOT EXISTS customer_owners (customer_name VARCHAR(140) NOT NULL, user_id INT NOT NULL, '
+         'created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (customer_name, user_id))')
+
+
+def customer_create(u):
+    if not config.ERP_TOKEN or not config.ERP_BASE_URL:
+        raise AppError('ERPNext is not configured.')
+    name = required('customer_name', 140)
+    kind = val('customer_type', 20)
+    kind = kind if kind in ('Individual', 'Company') else 'Individual'
+    mobile = val('mobile_no', 20)
+    email = val('email_id', 140)
+    if mobile and not PHONE_RE.match(mobile):
+        raise AppError('Enter a valid mobile number.')
+    if email and not EMAIL_RE.match(email):
+        raise AppError('Enter a valid email address.')
+    group = GROUP_BY_ROLE.get(u['role']) or val('customer_group', 60)
+    if group not in GROUPS:
+        raise AppError('Choose a customer group.')
+    existing = _call('GET', '/api/resource/Customer', params={
+        'filters': json.dumps([['customer_name', '=', name]]), 'fields': json.dumps(['name']), 'limit_page_length': 1}).get('data') or []
+    if existing:
+        raise AppError('A customer with this name already exists.')
+    _ensure_group(group)
+    created = (_call('POST', '/api/resource/Customer', json={
+        'doctype': 'Customer', 'customer_name': name, 'customer_type': kind, 'customer_group': group}).get('data') or {}).get('name')
+    if not created:
+        raise AppError('ERPNext customer could not be created.')
+    if mobile or email:
+        contact = {'doctype': 'Contact', 'first_name': name, 'links': [{'link_doctype': 'Customer', 'link_name': created}]}
+        if mobile:
+            contact['phone_nos'] = [{'phone': mobile, 'is_primary_mobile_no': 1}]
+        if email:
+            contact['email_ids'] = [{'email_id': email, 'is_primary': 1}]
+        _call('POST', '/api/resource/Contact', json=contact)
+    _ensure_owner_table()
+    db.q('INSERT IGNORE INTO customer_owners(customer_name,user_id) VALUES (%s,%s)', [name, int(u['id'])])

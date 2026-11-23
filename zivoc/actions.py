@@ -15,6 +15,7 @@ from . import avatars
 from .avatars import avatar_upload
 from .team import EMPLOYMENT_TYPE_BY_ROLE, create_employee, delete_erp_employee, sync_team
 from .commission import sync_rates
+from .customers import customer_create
 
 from .deletion import deletion_action
 from .doorhandles import dh_action
@@ -468,6 +469,7 @@ def _reminder_reschedule(u):
 
 SIMPLE_ACTIONS['done'] = _mark_done
 SIMPLE_ACTIONS['reminder_reschedule'] = _reminder_reschedule
+SIMPLE_ACTIONS['customer_create'] = customer_create
 
 
 def _dispatch(action, u):

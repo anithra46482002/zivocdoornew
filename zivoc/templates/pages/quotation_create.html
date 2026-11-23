@@ -30,7 +30,7 @@
 <div class="zf-disc"><span>Discount :</span><input type="number" id="qt-disc-per" placeholder="%" step="any" min="0" max="100" value="0" aria-label="Discount percentage"><input type="number" id="qt-disc-amt" step="0.01" min="0" value="0.00" aria-label="Discount amount"></div>
 <label>Grand Total :<input type="text" id="qt-grand" value="0.00" readonly></label>
 {% if not edit %}<label class="check-label"><input type="checkbox" name="print_after" value="1">Print</label>{% endif %}
-{% if not order_view %}<button type="submit" class="zf-submit" data-party-submit {{ 'disabled' if catalog_error or (edit and edit['converted']) else '' }}>{{ 'Update Quotation' if edit else 'Create Quotation' }}</button>{% endif %}
+{% if not order_view %}<button type="submit" class="zf-submit{{ ' zf-float' if edit else '' }}" data-party-submit {{ 'disabled' if catalog_error or (edit and edit['converted']) else '' }}>{{ 'Update Quotation' if edit else 'Create Quotation' }}</button>{% endif %}
 </div></div></section>
 <details class="card zf-card zf-more"><summary>More options (GST, charges, validity, payment terms)</summary><div class="zf-grid">
 {% for key, label in [('tax_rate', 'GST (%)'), ('installation', 'Installation / fitting (₹)'), ('transport', 'Transport (₹)'), ('additional', 'Additional charges (₹)')] %}<label class="zf-c3">{{ label }}<input type="number" name="{{ key }}" min="0" step="0.01" value="{{ old.get(key, 0) }}"></label>{% endfor %}
