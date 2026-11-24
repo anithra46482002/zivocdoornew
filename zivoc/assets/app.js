@@ -351,3 +351,4 @@ document.addEventListener('change',event=>{
   document.addEventListener('click',e=>{if(!root.contains(e.target))close();});
  });
 })();
+document.querySelectorAll('[data-nav-group-btn]').forEach(b=>b.addEventListener('click',()=>{const g=b.closest('[data-nav-group]');const o=g.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');}));

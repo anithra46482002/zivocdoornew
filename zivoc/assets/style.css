@@ -49,6 +49,7 @@ html.sb-collapsed .sidebar-top{flex-direction:column;gap:14px;margin-bottom:22px
 html.sb-collapsed .sidebar .brand-logo{width:40px;height:38px;object-fit:cover;object-position:0 center}
 html.sb-collapsed .sidebar>.eyebrow,html.sb-collapsed .nav-label{display:none}
 html.sb-collapsed .sidebar nav a{justify-content:center;padding-left:0;padding-right:0}
+html.sb-collapsed .sidebar nav .nav-group-btn{justify-content:center;padding-left:0;padding-right:0}html.sb-collapsed .nav-chev{display:none}html.sb-collapsed .nav-sub{margin-left:0;padding-left:0;border-left:0}
 html.sb-collapsed .sidebar-toggle svg{transform:rotate(180deg)}
 .price-admin{margin-top:8px}.price-admin form{display:flex;gap:10px;align-items:center;margin:0}.price-admin input[type=number]{width:140px;min-height:40px;padding:8px 10px}.price-admin button{min-height:40px;padding:8px 16px}
 .price-admin .hr-table td{vertical-align:middle}
@@ -64,6 +65,7 @@ html.sb-collapsed .sidebar .brand-logo{width:clamp(88px,11vw,112px);height:auto;
 html.sb-collapsed .sidebar>.eyebrow{display:block}
 html.sb-collapsed .nav-label{display:inline}
 html.sb-collapsed .sidebar nav a{justify-content:flex-start;padding-left:15px;padding-right:15px}
+html.sb-collapsed .sidebar nav .nav-group-btn{justify-content:flex-start;padding-left:15px;padding-right:15px}html.sb-collapsed .nav-chev{display:inline}
 .sidebar-toggle{display:none}
 .nav-backdrop{position:fixed;inset:0;background:rgba(32,33,39,.4);opacity:0;pointer-events:none;transition:opacity .28s ease;z-index:55}
 html.nav-open .nav-backdrop{opacity:1;pointer-events:auto}
@@ -638,6 +640,15 @@ button.rp-sum{cursor:pointer;min-width:210px}
 .si-words{margin:14px 0 0;font-size:14px}.si-words span{color:var(--muted);margin-right:6px}
 @media(max-width:700px){.si-totals{max-width:none}}
 .zf-form .zf-submit.zf-float{position:fixed;right:24px;bottom:24px;z-index:60;width:auto;min-width:0;height:auto;min-height:0;padding:14px 26px;border-radius:999px;font-size:15px;font-weight:700;box-shadow:0 10px 28px rgba(58,20,214,.35)}
-@media(max-width:700px){.zf-form .zf-submit.zf-float{right:16px;bottom:16px;padding:12px 22px;font-size:14px}}
+@media(max-width:700px){.zf-form .zf-submit.zf-float{right:16px;bottom:calc(86px + env(safe-area-inset-bottom));padding:12px 22px;font-size:14px}}
 .fu-dialog-body label{display:flex;flex-direction:column;gap:6px;font-weight:600;margin-bottom:12px}
 .fu-dialog-body label input,.fu-dialog-body label select{width:100%}
+.nav-group{display:flex;flex-direction:column}
+.sidebar nav .nav-group-btn{display:flex;align-items:center;gap:13px;width:100%;padding:13px 15px;color:#72717c;font:inherit;font-size:14px;text-align:left;background:none;border:0;border-radius:12px;cursor:pointer;transition:background .15s ease,color .15s ease}
+.sidebar nav .nav-group-btn:hover{background:#f3f0fe}
+.sidebar nav .nav-group-btn.active{color:var(--purple);font-weight:700}
+.sidebar nav .nav-group-btn svg:first-child{width:20px;height:20px;flex:none}
+.nav-chev{margin-left:auto;width:16px;height:16px;flex:none;transition:transform .2s ease}
+.nav-group.open .nav-chev{transform:rotate(180deg)}
+.nav-sub{display:none;flex-direction:column;margin:2px 0 4px 20px;padding-left:8px;border-left:2px solid var(--line)}
+.nav-group.open .nav-sub{display:flex}
