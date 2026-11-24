@@ -533,8 +533,11 @@ def handle_post():
     go_orders = session.pop('go_orders', None)
     go_delivery = session.pop('go_delivery', None)
     back_to_order = session.pop('back_to_order', None)
+    go_receipts = session.pop('go_receipts', None)
     if back_to_order and 'error' not in session:
         return redirect_response('/?page=quotation_create&id=%d&view=order' % int(back_to_order))
+    if go_receipts and 'error' not in session:
+        return redirect_response('/?page=order_receipts&order=%d' % int(go_receipts))
     if go_delivery and 'error' not in session:
         return redirect_response('/?page=delivery')
     if go_orders and 'error' not in session:

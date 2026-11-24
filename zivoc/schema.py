@@ -295,11 +295,13 @@ def receipt_ensure():
         'CREATE TABLE IF NOT EXISTS order_receipts (id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, requested_by INT NOT NULL, '
         "status VARCHAR(20) NOT NULL DEFAULT 'requested', requested_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, receipt_no VARCHAR(30) NULL, "
         'payment_method VARCHAR(30) NULL, amount DECIMAL(14,2) NULL, received_for VARCHAR(150) NULL, generated_by INT NULL, generated_at DATETIME NULL, '
-        'pdf_file VARCHAR(190) NULL, UNIQUE KEY receipt_order (order_id))'
+        'pdf_file VARCHAR(190) NULL, KEY receipt_order (order_id))'
     )
     for column, ddl in (('req_method', 'VARCHAR(30) NULL'), ('req_amount', 'DECIMAL(14,2) NULL'), ('erp_payment_entry', 'VARCHAR(60) NULL')):
         if not db.one('SHOW COLUMNS FROM order_receipts LIKE %s', [column]):
             db.q('ALTER TABLE order_receipts ADD COLUMN ' + column + ' ' + ddl)
+    if db.one("SHOW INDEX FROM order_receipts WHERE Key_name='receipt_order' AND Non_unique=0"):
+        db.q('ALTER TABLE order_receipts DROP INDEX receipt_order, ADD KEY receipt_order (order_id)')
 
 
 def erp_sales_ensure():
