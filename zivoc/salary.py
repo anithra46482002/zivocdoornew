@@ -249,3 +249,102 @@ def salary_action(action, u):
         return False
     handler(u)
     return True
+
+
+def _pdf_bytes(slip, employee, employee_id, period, template_name, status):
+    from datetime import datetime
+    from io import BytesIO
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    def money(value):
+        return 'Rs. {:,.2f}'.format(float(value or 0))
+
+    styles = getSampleStyleSheet()
+    title = ParagraphStyle('t', parent=styles['Title'], fontSize=18, spaceAfter=2)
+    small = ParagraphStyle('s', parent=styles['Normal'], fontSize=9, textColor=colors.HexColor('#555555'), alignment=1)
+    normal = ParagraphStyle('n', parent=styles['Normal'], fontSize=10)
+    try:
+        label = datetime.strptime(period, '%Y-%m').strftime('%B %Y')
+    except ValueError:
+        label = period
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm,
+                            title='Salary slip - %s - %s' % (employee, label))
+    story = [Paragraph('ZIVOC Doors', title), Paragraph('Salary slip for %s' % label, small), Spacer(1, 10)]
+    info = [['Employee', employee, 'Employee ID', employee_id or '-'], ['Template', template_name, 'Status', status]]
+    if slip.get('pan') is not None:
+        info.append(['PAN', slip.get('pan') or '-', '', ''])
+    if slip.get('bank_account') is not None:
+        info.append(['Bank', slip.get('bank_name') or '-', 'Account / IFSC', '%s / %s' % (slip.get('bank_account') or '-', slip.get('bank_ifsc') or '-')])
+    table = Table([[Paragraph(str(c), normal) for c in row] for row in info], colWidths=[28 * mm, 58 * mm, 32 * mm, 56 * mm])
+    table.setStyle(TableStyle([('BOX', (0, 0), (-1, -1), 0.6, colors.HexColor('#c9c5e0')), ('INNERGRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#e2e0ee')),
+                               ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f3f1fb')), ('BACKGROUND', (2, 0), (2, -1), colors.HexColor('#f3f1fb')),
+                               ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')]))
+    story += [table, Spacer(1, 14)]
+    earnings = []
+    if slip.get('include_basic'):
+        earnings.append(('Basic pay', slip.get('basic') or 0))
+    earnings += [(a['name'], a['amount']) for a in slip.get('additions', [])]
+    deductions = [(d['name'], d['amount']) for d in slip.get('deductions', [])]
+    rows = [['Earnings', 'Amount', 'Deductions', 'Amount']]
+    for i in range(max(len(earnings), len(deductions), 1)):
+        left = earnings[i] if i < len(earnings) else ('', None)
+        right = deductions[i] if i < len(deductions) else ('', None)
+        rows.append([Paragraph(left[0], normal), money(left[1]) if left[1] is not None else '', Paragraph(right[0], normal), money(right[1]) if right[1] is not None else ''])
+    gross = sum(v for _, v in earnings)
+    rows.append(['Total earnings', money(gross), 'Total deductions', money(slip.get('deductions_total') or 0)])
+    grid = Table(rows, colWidths=[56 * mm, 32 * mm, 56 * mm, 30 * mm], repeatRows=1)
+    grid.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#5c3bd9')), ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                              ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'), ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                              ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#f3f1fb')), ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#d6d3e6')),
+                              ('ALIGN', (1, 0), (1, -1), 'RIGHT'), ('ALIGN', (3, 0), (3, -1), 'RIGHT'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                              ('FONTSIZE', (0, 0), (-1, -1), 10), ('TOPPADDING', (0, 0), (-1, -1), 6), ('BOTTOMPADDING', (0, 0), (-1, -1), 6)]))
+    story += [grid, Spacer(1, 14)]
+    net = Table([['Net pay', money(slip.get('net') or 0)]], colWidths=[112 * mm, 62 * mm])
+    net.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#22ac7c')), ('TEXTCOLOR', (0, 0), (-1, -1), colors.white),
+                             ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'), ('FONTSIZE', (0, 0), (-1, -1), 13), ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+                             ('TOPPADDING', (0, 0), (-1, -1), 8), ('BOTTOMPADDING', (0, 0), (-1, -1), 8)]))
+    story.append(net)
+    doc.build(story)
+    return buffer.getvalue()
+
+
+def salary_pdf():
+    from flask import Response
+    from .helpers import user
+    u = user()
+    if not u or u['role'] not in ('hr', 'finance'):
+        return Response('Not found.', 404)
+    sub_id = to_int(request.args.get('id'))
+    row = None
+    if sub_id:
+        row = db.one('SELECT s.*,u.name employee,u.employee_id FROM salary_submissions s JOIN users u ON u.id=s.user_id WHERE s.id=%s', [sub_id])
+    elif u['role'] == 'hr':
+        period = request.args.get('month', '')
+        if not PERIOD_RE.match(period):
+            return Response('Invalid month.', 400)
+        row = db.one('SELECT s.*,u.name employee,u.employee_id FROM salary_submissions s JOIN users u ON u.id=s.user_id WHERE s.user_id=%s AND s.period=%s',
+                     [to_int(request.args.get('user')), period])
+        if not row:
+            emp = db.one('SELECT * FROM users WHERE id=%s', [to_int(request.args.get('user'))])
+            template = None
+            if emp and emp['salary_template_id']:
+                template = next((t for t in _templates() if int(t['id']) == int(emp['salary_template_id'])), None)
+            if not emp or not template:
+                return Response('No salary template assigned to this employee.', 404)
+            slip = _slip(emp, template)
+            data = _pdf_bytes(slip, emp['name'], emp['employee_id'], period, template['name'], 'Not sent')
+            return Response(data, mimetype='application/pdf', headers={'Content-Disposition': 'inline; filename="salary-%s-%s.pdf"' % (int(emp['id']), period)})
+    if not row:
+        return Response('Not found.', 404)
+    try:
+        slip = json.loads(row['details'] or '{}')
+    except ValueError:
+        slip = {}
+    status = 'Approved' if row['status'] == 'approved' else 'Pending approval'
+    data = _pdf_bytes(slip, row['employee'], row['employee_id'], row['period'], row['template_name'], status)
+    return Response(data, mimetype='application/pdf', headers={'Content-Disposition': 'inline; filename="salary-%s-%s.pdf"' % (int(row['user_id']), row['period'])})

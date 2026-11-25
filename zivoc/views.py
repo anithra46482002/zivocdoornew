@@ -29,7 +29,7 @@ from .receipts import ctx_order_receipts, receipt_dialog_ctx, receipt_file
 from .invoices import ctx_sales_invoice, ctx_sales_invoices, invoice_file
 from .erpsales import ctx_sales_orders
 from .payables import ctx_payables_commission
-from .salary import ctx_payables_salary
+from .salary import ctx_payables_salary, salary_pdf
 from .permissions import ctx_permissions, eligible, sidebar
 from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf_latest_drawing, wf_measurements, wf_quote_number, wf_quote_status,
                        wf_ready, wf_survey)
@@ -1279,6 +1279,7 @@ def register(app):
     app.add_url_rule('/workflow-file', 'workflow_file', workflow_file)
     app.add_url_rule('/receipt-file', 'receipt_file', receipt_file)
     app.add_url_rule('/invoice-file', 'invoice_file', invoice_file)
+    app.add_url_rule('/salary-pdf', 'salary_pdf', salary_pdf)
     app.add_url_rule('/quotations-export', 'quotations_export', quotations_export)
     app.add_url_rule('/install', 'install', install, methods=['GET', 'POST'])
     app.add_url_rule('/pos-sync', 'pos_sync', pos_sync, methods=['GET', 'POST'])
