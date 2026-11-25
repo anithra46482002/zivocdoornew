@@ -161,3 +161,17 @@ def page_context(args):
     return {'cm_tab': tab, 'cm_search': search, 'cm_rows': rows[start:start + per_page], 'cm_total': total, 'cm_start': start, 'cm_page': page_no,
             'cm_pages': pages, 'cm_form': form, 'cm_stats': stats, 'cm_salesmen': salesmen, 'cm_options': [s for s in schemes.values() if not int(s['is_default'])],
             'cm_default': default, 'cm_reports': reports}
+
+
+def settle_order(oid):
+    row = db.one("SELECT c.id,o.total FROM commissions c JOIN orders o ON o.id=c.order_id WHERE c.order_id=%s AND c.status='pending' FOR UPDATE", [oid])
+    if not row:
+        return False
+    total = float(row['total'] or 0)
+    if total <= 0:
+        return False
+    got = float(db.one("SELECT COALESCE(SUM(amount),0) s FROM order_receipts WHERE order_id=%s AND status='generated'", [oid])['s'])
+    if round(got - total, 2) < 0:
+        return False
+    db.q("UPDATE commissions SET status='approved',approved_at=NOW() WHERE id=%s", [row['id']])
+    return True

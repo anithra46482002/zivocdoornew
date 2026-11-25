@@ -20,7 +20,7 @@ from .leads import lead_form_values, lead_listing, party_people, phone_owner
 from .avatars import refresh as avatar_refresh
 from .stocks import context as stock_context
 from .team import ROLE_CHOICES, employee_options, sync_team
-from .commission import default_scheme, page_context as commission_page_context, team_schemes
+from .commission import settle_order, default_scheme, page_context as commission_page_context, team_schemes
 
 from .quotations import qt_edit_data, qt_failed_form, qt_listing, qt_quote_rows
 from .delivery import ctx_delivery, delivery_dialog_ctx
@@ -33,7 +33,7 @@ from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf
                        wf_ready, wf_survey)
 
 ALLOWED_PAGES = ('home', 'leads', 'lead', 'customers', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
-                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'commission_approvals', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'sales_orders', 'sales_invoices', 'sales_invoice', 'permission_manager')
+                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'sales_orders', 'sales_invoices', 'sales_invoice', 'permission_manager')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('delivery', 'Delivery'), ('vehicles', 'Vehicle management'), ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
@@ -558,9 +558,8 @@ def ctx_reminders(u):
     return {'lead': lead, 'fu_open': decorate(open_rows), 'fu_hist': decorate(hist_rows), 'fu_events': events}
 
 
-COMMISSION_SELECT = ('SELECT c.*,o.customer,u.name,i.invoice_no,q.id quote_id,q.quote_date,ap.name approver FROM commissions c JOIN orders o ON o.id=c.order_id '
-                     'JOIN users u ON u.id=c.salesman_id LEFT JOIN invoices i ON i.id=c.invoice_id LEFT JOIN wf_quotations q ON q.order_id=c.order_id '
-                     'LEFT JOIN users ap ON ap.id=c.approved_by WHERE ')
+COMMISSION_SELECT = ('SELECT c.*,o.customer,o.total order_total,u.name,i.invoice_no,q.id quote_id,q.quote_date FROM commissions c JOIN orders o ON o.id=c.order_id '
+                     'JOIN users u ON u.id=c.salesman_id LEFT JOIN invoices i ON i.id=c.invoice_id LEFT JOIN wf_quotations q ON q.order_id=c.order_id WHERE ')
 
 
 def _commission_rows(where, params, order):
@@ -572,13 +571,26 @@ def _commission_rows(where, params, order):
 
 def ctx_commissions(u, all_access):
     scope_sql = '1=1' if all_access else 'c.salesman_id=%d' % int(u['id'])
-    return {'upcoming': _commission_rows(scope_sql + " AND c.status='pending'", [], 'c.id DESC'),
-            'approved': _commission_rows(scope_sql + " AND c.status='approved'", [], 'c.id DESC')}
-
-
-def ctx_commission_approvals(u):
-    rows = _commission_rows("c.status='pending'", [], 'c.id')
-    return {'pending': rows, 'pending_total': sum(float(r['amount']) for r in rows)}
+    for row in db.rows("SELECT c.order_id FROM commissions c WHERE c.status='pending' AND " + scope_sql):
+        settle_order(int(row['order_id']))
+    upcoming = _commission_rows(scope_sql + " AND c.status='pending'", [], 'c.id DESC')
+    history = _commission_rows(scope_sql + " AND c.status='approved'", [], 'COALESCE(c.approved_at,c.created_at) DESC,c.id DESC')
+    received = {}
+    ids = [int(r['order_id']) for r in upcoming]
+    if ids:
+        for row in db.rows("SELECT order_id,COALESCE(SUM(amount),0) s FROM order_receipts WHERE status='generated' AND order_id IN (%s) GROUP BY order_id" % ','.join(str(i) for i in ids)):
+            received[int(row['order_id'])] = float(row['s'])
+    for row in upcoming:
+        total = float(row['order_total'] or 0)
+        got = min(received.get(int(row['order_id']), 0.0), total)
+        row['order_total'] = total
+        row['received'] = got
+        row['remaining'] = max(round(total - got, 2), 0)
+        row['pct'] = int(min(100, php_round(got / total * 100))) if total > 0 else 0
+    chart = [{'d': str(r['d'])[:10], 'a': float(r['a'])} for r in db.rows(
+        "SELECT COALESCE(c.approved_at,c.created_at) d,c.amount a FROM commissions c WHERE c.status='approved' AND " + scope_sql + ' ORDER BY d')]
+    return {'upcoming': upcoming, 'history': history, 'wl_chart': chart, 'wl_balance': round(sum(p['a'] for p in chart), 2),
+            'wl_pending': round(sum(float(r['amount']) for r in upcoming), 2), 'wl_today': today()}
 
 
 def ctx_team(u=None):
@@ -796,8 +808,6 @@ def build_context(u, page):
         ctx.update(ctx_reminders(u))
     elif page == 'commissions':
         ctx.update(ctx_commissions(u, all_access))
-    elif page == 'commission_approvals':
-        ctx.update(ctx_commission_approvals(u))
     elif page == 'commission_schemes':
         ctx.update(commission_page_context(request.args))
     elif page == 'leaderboard':
@@ -857,8 +867,6 @@ def index():
     if page == 'sales_orders' and (not u or not eligible(u['role'], 'sales_orders')):
         page = 'home'
     if page in ('sales_invoices', 'sales_invoice') and (not u or not eligible(u['role'], 'sales_invoices')):
-        page = 'home'
-    if page == 'commission_approvals' and (not u or not eligible(u['role'], 'commission_approvals')):
         page = 'home'
     notices = []
     for key in ('flash', 'error'):

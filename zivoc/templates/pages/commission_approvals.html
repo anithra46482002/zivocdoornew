@@ -1,2 +1,0 @@
-{% from 'pages/_commission_card.html' import commission_card %}<div class="page-heading"><div><h1>Commissions to approve</h1><p class="muted">{{ pending|length }} pending · {{ money(pending_total) }}</p></div></div>
-<section class="card">{% if not pending %}{{ empty_state('No commissions are waiting for approval.') }}{% endif %}{% for c in pending %}{% call commission_card(c, true) %}{{ start_form('commission_approve', 'inline') }}<input type="hidden" name="id" value="{{ c['id'] }}"><button>Approve</button></form>{% endcall %}{% endfor %}</section>
