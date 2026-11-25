@@ -736,3 +736,7 @@ input[type=checkbox][name^="perm["]:disabled{opacity:.55;cursor:not-allowed}
 .sal-st-pending{background:#fef3c7;color:#92400e}
 @media(max-width:600px){.sal-row{grid-template-columns:1fr 1fr}.sal-row input:first-child{grid-column:1/-1}}
 .sal-actions{display:flex;align-items:stretch;gap:8px}.sal-actions form{margin:0;display:flex}.sal-actions .button{min-width:76px;height:36px;padding:0 16px;margin:0;justify-content:center}
+.zv-toast{position:fixed;right:20px;bottom:20px;z-index:99999;display:flex;align-items:center;gap:10px;padding:12px 20px;border-radius:12px;background:#22ac7c;color:#fff;font-weight:600;box-shadow:0 10px 28px rgba(34,172,124,.4);opacity:0;transform:translateY(16px);transition:opacity .25s,transform .25s;pointer-events:none}
+.zv-toast.show{opacity:1;transform:none}
+.zv-toast svg{width:20px;height:20px;flex:none}
+@media(max-width:700px){.zv-toast{right:14px;bottom:84px}}
