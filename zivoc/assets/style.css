@@ -718,3 +718,9 @@ button.rp-sum{cursor:pointer;min-width:210px}
 .wl-meta,.wl-progress,.wl-amt{grid-column:auto;grid-row:auto}
 .wl-amt{text-align:right;font-size:20px}
 }
+#payables-commission-table input[type=checkbox],input[type=checkbox][name^="perm["]{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin:0;border:1.5px solid #b9b3d9;border-radius:5px;background:#fff;display:inline-grid;place-content:center;vertical-align:middle;cursor:pointer;transition:background .15s,border-color .15s}
+#payables-commission-table input[type=checkbox]::after,input[type=checkbox][name^="perm["]::after{content:"";width:8px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) scale(0);margin-top:-2px;transition:transform .12s}
+#payables-commission-table input[type=checkbox]:checked,input[type=checkbox][name^="perm["]:checked{background:var(--purple,#6554c0);border-color:var(--purple,#6554c0)}
+#payables-commission-table input[type=checkbox]:checked::after,input[type=checkbox][name^="perm["]:checked::after{transform:rotate(-45deg) scale(1)}
+input[type=checkbox][name^="perm["]:disabled{opacity:.55;cursor:not-allowed}
+#payables-commission-table input[type=checkbox],input[type=checkbox][name^="perm["]{box-sizing:border-box;padding:0;flex:none;width:16px;min-width:16px;max-width:16px;height:16px;min-height:16px;max-height:16px;aspect-ratio:1/1}
