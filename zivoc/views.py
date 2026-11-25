@@ -29,6 +29,7 @@ from .receipts import ctx_order_receipts, receipt_dialog_ctx, receipt_file
 from .invoices import ctx_sales_invoice, ctx_sales_invoices, invoice_file
 from .erpsales import ctx_sales_orders
 from .payables import ctx_payables_commission
+from .salary import ctx_payables_salary
 from .permissions import ctx_permissions, eligible, sidebar
 from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf_latest_drawing, wf_measurements, wf_quote_number, wf_quote_status,
                        wf_ready, wf_survey)
@@ -38,6 +39,8 @@ ALLOWED_PAGES = ('home', 'leads', 'lead', 'customers', 'lead_create', 'orders', 
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('delivery', 'Delivery'), ('vehicles', 'Vehicle management'), ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
+HR_PAGES = ('team', 'commission_schemes', 'payables_salary', 'payables_commission', 'profile')
+HR_BOTTOM_NAV = (('team', 'Team'), ('commission_schemes', 'Commission'), ('payables_salary', 'Salary'), ('profile', 'Profile'))
 BOTTOM_NAV = (('home', 'Home'), ('leads', 'Leads'), ('quotation_create', 'Quotation'), ('orders', 'My Orders'), ('commissions', 'Wallet'))
 
 
@@ -603,8 +606,8 @@ def ctx_commissions(u, all_access):
 
 
 def ctx_team(u=None):
-    sync = sync_team(force=False) if u and u['role'] == 'admin' else None
-    return {'sync': sync, 'team': db.rows('SELECT id,name,username,email,role,monthly_target,commission_rate,commission_scheme_id,active,avatar FROM users WHERE role IN (%s,%s,%s,%s,%s) ORDER BY id DESC', ['salesman', 'freelancer', 'admin', 'fabricator', 'finance']),
+    sync = sync_team(force=False) if u and u['role'] in ('admin', 'hr') else None
+    return {'sync': sync, 'team': db.rows('SELECT id,name,username,email,role,monthly_target,commission_rate,commission_scheme_id,active,avatar,basic_pay,pan_number,bank_name,bank_account,bank_ifsc FROM users WHERE role IN (%s,%s,%s,%s,%s,%s) ORDER BY id DESC', ['salesman', 'freelancer', 'admin', 'fabricator', 'finance', 'hr']),
             'schemes': team_schemes(), 'default_scheme': default_scheme(), 'role_choices': ROLE_CHOICES, 'erp_options': employee_options(), 'today': today()}
 
 
@@ -817,6 +820,8 @@ def build_context(u, page):
         ctx.update(ctx_reminders(u))
     elif page == 'commissions':
         ctx.update(ctx_commissions(u, all_access))
+    elif page == 'payables_salary':
+        ctx.update(ctx_payables_salary(u))
     elif page == 'payables_commission':
         ctx.update(ctx_payables_commission(u))
     elif page == 'commission_schemes':
@@ -871,9 +876,11 @@ def index():
         u = user()
     if page not in ALLOWED_PAGES:
         page = 'home'
-    if page in ('team', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'permission_manager') and (not u or u['role'] != 'admin'):
+    if page in ('team', 'commission_schemes') and (not u or u['role'] not in ('admin', 'hr')):
         page = 'home'
-    if page in ('payables_salary', 'payables_commission') and (not u or u['role'] != 'finance'):
+    if page in ('deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'permission_manager') and (not u or u['role'] != 'admin'):
+        page = 'home'
+    if page in ('payables_salary', 'payables_commission') and (not u or u['role'] not in ('finance', 'hr')):
         page = 'home'
     if page == 'order_receipts' and (not u or not eligible(u['role'], 'order_receipts')):
         page = 'home'
@@ -889,10 +896,12 @@ def index():
         return render_template('login.html', notices=notices)
     if u['role'] == 'freelancer' and page in FREELANCER_HIDDEN:
         page = 'home'
+    if u['role'] == 'hr' and page not in HR_PAGES:
+        page = 'team'
     ctx = build_context(u, page)
     ctx['notices'] = notices
     ctx['nav'] = sidebar(u)
-    ctx['bottom_nav'] = BOTTOM_NAV
+    ctx['bottom_nav'] = HR_BOTTOM_NAV if u['role'] == 'hr' else BOTTOM_NAV
     return render_template('index.html', **ctx)
 
 

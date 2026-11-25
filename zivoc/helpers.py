@@ -43,6 +43,11 @@ def require_admin(u):
         raise AppError('Administrator access required.')
 
 
+def require_manager(u):
+    if u['role'] not in ('admin', 'hr'):
+        raise AppError('Administrator or HR access required.')
+
+
 def redirect(location):
     raise Redirect(location)
 

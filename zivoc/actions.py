@@ -7,7 +7,7 @@ from flask import current_app, request, session
 from . import catalog as erp
 from . import config, db
 from .core import AppError, Redirect, tz, files, filter_int, hash_equals, hash_password, is_numeric, now, php_round, post, random_hex, today, utf8_len, verify_password
-from .helpers import csrf_token, next_stage, owner, positive, privileged, redirect, require_admin, required, salesman, to_int, user, val, reset_user_cache
+from .helpers import csrf_token, next_stage, owner, positive, privileged, redirect, require_manager, required, salesman, to_int, user, val, reset_user_cache
 from .hr import hr_action, hr_lock
 from .leads import lead_create, lead_update
 from .leadcrm import lead_action
@@ -169,7 +169,7 @@ def _reminder(u):
 
 
 def _team_sync(u):
-    require_admin(u)
+    require_manager(u)
     result = sync_team(force=True)
     if result['error']:
         raise AppError(result['error'])
@@ -178,20 +178,35 @@ def _team_sync(u):
 
 
 def _user_update(u):
-    require_admin(u)
+    require_manager(u)
     user_id = to_int(val('id'))
     record = db.one('SELECT * FROM users WHERE id=%s', [user_id])
-    if not record or record['role'] not in ('salesman', 'freelancer', 'fabricator'):
-        raise AppError('Sales member unavailable.')
+    if not record:
+        raise AppError('Team member unavailable.')
+    if u['role'] == 'hr' and record['role'] == 'admin':
+        raise AppError('Only an administrator can edit an administrator account.')
+    sales_side = record['role'] in ('salesman', 'freelancer')
     scheme_id = to_int(val('commission_scheme_id')) or None
     if record['role'] != 'salesman':
         scheme_id = None
     elif scheme_id and not db.one('SELECT id FROM commission_schemes WHERE id=%s AND is_default=0', [scheme_id]):
         raise AppError('Commission scheme unavailable.')
-    target = positive('monthly_target', True)
+    target = positive('monthly_target', True) if sales_side else record['monthly_target']
+    basic_pay = positive('basic_pay', True) if val('basic_pay') != '' else 0
+    pan = val('pan_number', 20).upper()
+    if pan and not re.match(r'^[A-Z]{5}[0-9]{4}[A-Z]$', pan):
+        raise AppError('Enter a valid PAN number.')
+    bank_name = val('bank_name', 120)
+    account = val('bank_account', 40)
+    if account and not re.match(r'^[0-9]{6,20}$', account):
+        raise AppError('Enter a valid bank account number.')
+    ifsc = val('bank_ifsc', 20).upper()
+    if ifsc and not re.match(r'^[A-Z]{4}0[A-Z0-9]{6}$', ifsc):
+        raise AppError('Enter a valid IFSC code.')
+    active = 1 if val('active') == '1' or int(record['id']) == int(u['id']) else 0
     db.begin()
-    db.q('UPDATE users SET monthly_target=%s,commission_scheme_id=%s,active=%s WHERE id=%s',
-         [target, scheme_id, 1 if val('active') == '1' else 0, user_id])
+    db.q('UPDATE users SET monthly_target=%s,commission_scheme_id=%s,active=%s,basic_pay=%s,pan_number=%s,bank_name=%s,bank_account=%s,bank_ifsc=%s WHERE id=%s',
+         [target, scheme_id, active, basic_pay, pan or None, bank_name or None, account or None, ifsc or None, user_id])
     sync_rates()
     db.commit()
 
@@ -212,7 +227,7 @@ def _employee_date(key, label, past_only):
 
 
 def _employee_create(u):
-    require_admin(u)
+    require_manager(u)
     name = required('name', 120)
     phone = re.sub(r'[^0-9]', '', required('phone', 30))
     if len(phone) < 10 or len(phone) > 15:
@@ -239,13 +254,15 @@ def _employee_create(u):
 
 
 def _user_delete(u):
-    require_admin(u)
+    require_manager(u)
     user_id = to_int(val('id'))
     record = db.one('SELECT * FROM users WHERE id=%s', [user_id])
     if not record:
         raise AppError('User unavailable.')
     if int(record['id']) == int(u['id']):
         raise AppError('You cannot delete your own account.')
+    if u['role'] == 'hr' and record['role'] == 'admin':
+        raise AppError('Only an administrator can remove an administrator account.')
     if record['role'] == 'admin' and int(db.one("SELECT COUNT(*) n FROM users WHERE role='admin' AND active=1 AND id<>%s", [user_id])['n']) == 0:
         raise AppError('The last active administrator cannot be deleted.')
     delete_erp_employee(str(record.get('employee_id') or '').strip())
@@ -292,7 +309,7 @@ def _scheme_ranges():
 
 
 def _commission_scheme(u):
-    require_admin(u)
+    require_manager(u)
     scheme_id = to_int(val('scheme_id')) or 0
     existing = db.one('SELECT id,is_default FROM commission_schemes WHERE id=%s', [scheme_id]) if scheme_id else None
     if scheme_id and not existing:
@@ -329,7 +346,7 @@ def _commission_scheme(u):
 
 
 def _commission_scheme_delete(u):
-    require_admin(u)
+    require_manager(u)
     scheme_id = to_int(val('scheme_id'))
     scheme = db.one('SELECT id,is_default FROM commission_schemes WHERE id=%s', [scheme_id])
     if not scheme:
@@ -346,7 +363,7 @@ def _commission_scheme_delete(u):
 
 
 def _commission_assign(u):
-    require_admin(u)
+    require_manager(u)
     user_id = to_int(val('user_id'))
     if not db.one("SELECT id FROM users WHERE id=%s AND role='salesman'", [user_id]):
         raise AppError('Only salesmen can be assigned a commission scheme.')
@@ -554,6 +571,16 @@ def handle_post():
         keep = {key: request.args[key] for key in ('view', 'p') + FILTER_KEYS if request.args.get(key)}
         if keep:
             target += '&' + urlencode(keep)
+    if page == request.args.get('page', 'home') and not (action in ('lead', 'lead_update') and 'error' not in session):
+        from urllib.parse import urlencode as _enc
+        handled = {'page', 'employee_id', 'month', 'id', 'item', 'csrf', 'action'}
+        if page in ('survey', 'quotation_create'):
+            handled.add('from')
+        if page == 'stocks':
+            handled.update(('view', 'p') + tuple(FILTER_KEYS))
+        extra = [(k, v) for k, vs in request.args.lists() if k not in handled for v in vs]
+        if extra:
+            target += '&' + _enc(extra)
     return redirect_response(target)
 
 

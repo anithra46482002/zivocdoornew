@@ -12,9 +12,9 @@ from .core import AppError, hash_password
 
 
 DEFAULT_PASSWORD = 'Apple@123'
-ROLE_MAP = {'salesman': 'salesman', 'freelancer': 'freelancer', 'fabricator': 'fabricator', 'dsh-finance': 'finance', 'dsh-admin': 'admin'}
-EMPLOYMENT_TYPE_BY_ROLE = {'salesman': 'Salesman', 'freelancer': 'Freelancer', 'fabricator': 'Fabricator', 'finance': 'DSH-Finance', 'admin': 'DSH-Admin'}
-ROLE_CHOICES = [('salesman', 'Salesman'), ('freelancer', 'Freelancer'), ('fabricator', 'Fabricator'), ('finance', 'Finance'), ('admin', 'Admin')]
+ROLE_MAP = {'salesman': 'salesman', 'freelancer': 'freelancer', 'fabricator': 'fabricator', 'dsh-finance': 'finance', 'dsh-hr': 'hr', 'dsh-admin': 'admin'}
+EMPLOYMENT_TYPE_BY_ROLE = {'salesman': 'Salesman', 'freelancer': 'Freelancer', 'fabricator': 'Fabricator', 'finance': 'DSH-Finance', 'hr': 'DSH-HR', 'admin': 'DSH-Admin'}
+ROLE_CHOICES = [('salesman', 'Salesman'), ('freelancer', 'Freelancer'), ('fabricator', 'Fabricator'), ('finance', 'Finance'), ('hr', 'HR'), ('admin', 'Admin')]
 DEFAULT_GENDERS = ['Male', 'Female', 'Other']
 _state = {'last': 0.0}
 _options = {'at': 0.0, 'data': None}

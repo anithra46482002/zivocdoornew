@@ -1,5 +1,5 @@
 <div class="page-heading"><div><h1>Commission Management</h1></div></div>
-{% if u['role'] != 'admin' %}<p class="notice">Admin access required.</p>
+{% if u['role'] not in ['admin', 'hr'] %}<p class="notice">Admin or HR access required.</p>
 {% else %}
 {% set f = cm_form %}{% set st = cm_stats %}
 <div class="cm-layout"><div class="cm-main">

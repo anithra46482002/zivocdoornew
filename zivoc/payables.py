@@ -3,6 +3,7 @@ import logging
 from . import config, db
 from .core import AppError, now, post, today
 from .erporders import _call, _headers
+from .salary import salary_action
 
 log = logging.getLogger(__name__)
 SELECT = ('SELECT c.id,c.order_id,c.salesman_id,c.erp_journal_entry,c.released_at,c.amount final,COALESCE(c.discount,0) discount,'
@@ -29,7 +30,7 @@ def ctx_payables_commission(u):
         row['voucher'] = _voucher(row)
         for key in ('final', 'discount', 'commission'):
             row[key] = float(row[key] or 0)
-    return {'pc_tab': tab, 'pc_rows': rows, 'pc_not_released': int(counts.get('n') or 0), 'pc_released': int(counts.get('r') or 0),
+    return {'pc_can_release': u['role'] == 'finance', 'pc_tab': tab, 'pc_rows': rows, 'pc_not_released': int(counts.get('n') or 0), 'pc_released': int(counts.get('r') or 0),
             'pc_total': round(sum(r['final'] for r in rows), 2)}
 
 
@@ -97,6 +98,8 @@ def release_commissions(ids, u):
 
 
 def payables_action(action, u):
+    if salary_action(action, u):
+        return True
     if action != 'commission_release':
         return False
     if u['role'] != 'finance':

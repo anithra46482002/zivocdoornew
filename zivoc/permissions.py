@@ -2,10 +2,12 @@ from . import db
 from .core import post
 from .helpers import require_admin
 
-ROLES = (('salesman', 'Salesman'), ('freelancer', 'Freelancer'), ('fabricator', 'Fabricator'), ('finance', 'Finance'), ('admin', 'Admin'))
+ROLES = (('salesman', 'Salesman'), ('freelancer', 'Freelancer'), ('fabricator', 'Fabricator'), ('finance', 'Finance'), ('hr', 'HR'), ('admin', 'Admin'))
 EVERYONE = ('salesman', 'freelancer', 'fabricator', 'finance', 'admin')
 ADMIN = ('admin',)
 FINANCE = ('finance',)
+FINANCE_HR = ('finance', 'hr')
+ADMIN_HR = ('admin', 'hr')
 OPTIONS = (
     ('home', 'Overview', 'home', EVERYONE),
     ('leads', 'Leads', 'leads', EVERYONE),
@@ -23,10 +25,10 @@ OPTIONS = (
     ('attendance', 'Attendance', 'pin', ('salesman', 'fabricator', 'finance', 'admin')),
     ('salary', 'Salary & advances', 'salary', EVERYONE),
     ('commissions', 'Wallet', 'wallet', EVERYONE),
-    ('payables_salary', 'Salary (beta)', 'salary', FINANCE),
-    ('payables_commission', 'Commission', 'wallet', FINANCE),
-    ('commission_schemes', 'Commission management', 'wallet', ADMIN),
-    ('team', 'Team management', 'leads', ADMIN),
+    ('commission_schemes', 'Commission management', 'wallet', ADMIN_HR),
+    ('team', 'Team management', 'leads', ADMIN_HR),
+    ('payables_salary', 'Salary', 'salary', FINANCE_HR),
+    ('payables_commission', 'Commission', 'wallet', FINANCE_HR),
     ('door_handles', 'Door handle list', 'products', ADMIN),
     ('deletion_logs', 'Deletion logs', 'orders', ADMIN),
     ('stocks', 'Stocks', 'stocks', ADMIN),

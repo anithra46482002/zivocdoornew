@@ -357,6 +357,7 @@ def ensure_all():
         commission_v2_ensure()
         commission_v3_ensure()
         commission_release_ensure()
+        salary_ensure()
         avatar_ensure()
         survey_view_ensure()
         deletion_ensure()
@@ -373,3 +374,23 @@ def ensure_all():
         crm_ensure()
 
         _ready['done'] = True
+
+
+def salary_ensure():
+    role = db.one("SHOW COLUMNS FROM users LIKE 'role'")
+    if role and "'hr'" not in str(role['Type']):
+        db.q("ALTER TABLE users MODIFY role ENUM('admin','finance','hr','salesman','freelancer','fabricator') NOT NULL DEFAULT 'salesman'")
+    for column, definition in (('basic_pay', 'DECIMAL(12,2) NOT NULL DEFAULT 0'), ('pan_number', 'VARCHAR(20) NULL'), ('bank_name', 'VARCHAR(120) NULL'),
+                               ('bank_account', 'VARCHAR(40) NULL'), ('bank_ifsc', 'VARCHAR(20) NULL'), ('salary_template_id', 'INT NULL')):
+        if not db.one('SHOW COLUMNS FROM users LIKE %s', [column]):
+            db.q('ALTER TABLE users ADD COLUMN ' + column + ' ' + definition)
+    db.q('CREATE TABLE IF NOT EXISTS salary_templates (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(120) NOT NULL UNIQUE, inc_basic TINYINT NOT NULL DEFAULT 1, '
+         'inc_pan TINYINT NOT NULL DEFAULT 0, inc_bank TINYINT NOT NULL DEFAULT 0, created_by INT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP) '
+         'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')
+    db.q("CREATE TABLE IF NOT EXISTS salary_template_fields (id INT AUTO_INCREMENT PRIMARY KEY, template_id INT NOT NULL, name VARCHAR(120) NOT NULL, "
+         "kind ENUM('addition','deduction') NOT NULL, amount DECIMAL(12,2) NOT NULL DEFAULT 0, sort_order INT NOT NULL DEFAULT 0, KEY template_id (template_id), "
+         "CONSTRAINT salary_field_template FOREIGN KEY (template_id) REFERENCES salary_templates(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")
+    db.q("CREATE TABLE IF NOT EXISTS salary_submissions (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, period CHAR(7) NOT NULL, "
+         "template_name VARCHAR(120) NOT NULL, net_pay DECIMAL(12,2) NOT NULL DEFAULT 0, details MEDIUMTEXT NULL, status VARCHAR(12) NOT NULL DEFAULT 'pending', "
+         "submitted_by INT NULL, submitted_at DATETIME DEFAULT CURRENT_TIMESTAMP, approved_by INT NULL, approved_at DATETIME NULL, "
+         "UNIQUE KEY salary_user_period (user_id, period), KEY salary_status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")
