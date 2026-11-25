@@ -214,6 +214,12 @@ def commission_v3_ensure():
     db.q("INSERT IGNORE INTO wf_meta(meta_key,meta_value) VALUES ('commission_v3','1')")
 
 
+def commission_release_ensure():
+    for column, definition in (('erp_journal_entry', 'VARCHAR(140) NULL'), ('released_at', 'DATETIME NULL'), ('released_by', 'INT NULL')):
+        if not db.one('SHOW COLUMNS FROM commissions LIKE %s', [column]):
+            db.q('ALTER TABLE commissions ADD COLUMN ' + column + ' ' + definition)
+
+
 def avatar_ensure():
     if not db.one("SHOW COLUMNS FROM users LIKE 'avatar'"):
         db.q('ALTER TABLE users ADD COLUMN avatar VARCHAR(80) NULL')
@@ -350,6 +356,7 @@ def ensure_all():
         commission_ensure()
         commission_v2_ensure()
         commission_v3_ensure()
+        commission_release_ensure()
         avatar_ensure()
         survey_view_ensure()
         deletion_ensure()

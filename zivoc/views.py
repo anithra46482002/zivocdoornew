@@ -28,12 +28,13 @@ from .vehicles import ctx_vehicles
 from .receipts import ctx_order_receipts, receipt_dialog_ctx, receipt_file
 from .invoices import ctx_sales_invoice, ctx_sales_invoices, invoice_file
 from .erpsales import ctx_sales_orders
+from .payables import ctx_payables_commission
 from .permissions import ctx_permissions, eligible, sidebar
 from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf_latest_drawing, wf_measurements, wf_quote_number, wf_quote_status,
                        wf_ready, wf_survey)
 
 ALLOWED_PAGES = ('home', 'leads', 'lead', 'customers', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
-                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'sales_orders', 'sales_invoices', 'sales_invoice', 'permission_manager')
+                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'payables_salary', 'payables_commission', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'sales_orders', 'sales_invoices', 'sales_invoice', 'permission_manager')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('delivery', 'Delivery'), ('vehicles', 'Vehicle management'), ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
@@ -575,6 +576,14 @@ def ctx_commissions(u, all_access):
         settle_order(int(row['order_id']))
     upcoming = _commission_rows(scope_sql + " AND c.status='pending'", [], 'c.id DESC')
     history = _commission_rows(scope_sql + " AND c.status='approved'", [], 'COALESCE(c.approved_at,c.created_at) DESC,c.id DESC')
+    released = _commission_rows(scope_sql + " AND c.status='approved' AND c.erp_journal_entry IS NOT NULL", [], 'c.released_at DESC,c.id DESC')
+    released_total = round(sum(float(r['amount']) for r in released), 2)
+    for row in history:
+        row['release'] = False
+    for row in released:
+        row['release'] = True
+        row['amount'] = -float(row['amount'])
+    history = sorted(history + released, key=lambda r: str(r['released_at'] if r['release'] else (r['approved_at'] or r['created_at'] or '')), reverse=True)
     received = {}
     ids = [int(r['order_id']) for r in upcoming]
     if ids:
@@ -589,7 +598,7 @@ def ctx_commissions(u, all_access):
         row['pct'] = int(min(100, php_round(got / total * 100))) if total > 0 else 0
     chart = [{'d': str(r['d'])[:10], 'a': float(r['a'])} for r in db.rows(
         "SELECT COALESCE(c.approved_at,c.created_at) d,c.amount a FROM commissions c WHERE c.status='approved' AND " + scope_sql + ' ORDER BY d')]
-    return {'upcoming': upcoming, 'history': history, 'wl_chart': chart, 'wl_balance': round(sum(p['a'] for p in chart), 2),
+    return {'upcoming': upcoming, 'history': history, 'wl_chart': chart, 'wl_balance': round(sum(p['a'] for p in chart) - released_total, 2),
             'wl_pending': round(sum(float(r['amount']) for r in upcoming), 2), 'wl_today': today()}
 
 
@@ -808,6 +817,8 @@ def build_context(u, page):
         ctx.update(ctx_reminders(u))
     elif page == 'commissions':
         ctx.update(ctx_commissions(u, all_access))
+    elif page == 'payables_commission':
+        ctx.update(ctx_payables_commission(u))
     elif page == 'commission_schemes':
         ctx.update(commission_page_context(request.args))
     elif page == 'leaderboard':
@@ -861,6 +872,8 @@ def index():
     if page not in ALLOWED_PAGES:
         page = 'home'
     if page in ('team', 'commission_schemes', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'permission_manager') and (not u or u['role'] != 'admin'):
+        page = 'home'
+    if page in ('payables_salary', 'payables_commission') and (not u or u['role'] != 'finance'):
         page = 'home'
     if page == 'order_receipts' and (not u or not eligible(u['role'], 'order_receipts')):
         page = 'home'

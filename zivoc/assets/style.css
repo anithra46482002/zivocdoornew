@@ -694,7 +694,7 @@ button.rp-sum{cursor:pointer;min-width:210px}
 .wl-main{display:flex;flex-direction:column;gap:2px;min-width:0}
 .wl-main a{color:var(--ink)}.wl-main strong{font-size:16px}.wl-main span{color:var(--muted);font-size:13px}
 .wl-amt{color:#127a33;font-size:19px;align-self:center;grid-column:2;grid-row:1}
-.wl-amt-up{color:var(--purple)}
+.wl-amt-up{color:var(--purple)}.wl-amt-neg{color:#d32f2f}
 .wl-meta{display:none;margin:0}
 .wl-meta div{display:flex;flex-direction:column}
 .wl-meta dt{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}

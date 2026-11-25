@@ -5,6 +5,7 @@ from .helpers import require_admin
 ROLES = (('salesman', 'Salesman'), ('freelancer', 'Freelancer'), ('fabricator', 'Fabricator'), ('finance', 'Finance'), ('admin', 'Admin'))
 EVERYONE = ('salesman', 'freelancer', 'fabricator', 'finance', 'admin')
 ADMIN = ('admin',)
+FINANCE = ('finance',)
 OPTIONS = (
     ('home', 'Overview', 'home', EVERYONE),
     ('leads', 'Leads', 'leads', EVERYONE),
@@ -22,6 +23,8 @@ OPTIONS = (
     ('attendance', 'Attendance', 'pin', ('salesman', 'fabricator', 'finance', 'admin')),
     ('salary', 'Salary & advances', 'salary', EVERYONE),
     ('commissions', 'Wallet', 'wallet', EVERYONE),
+    ('payables_salary', 'Salary (beta)', 'salary', FINANCE),
+    ('payables_commission', 'Commission', 'wallet', FINANCE),
     ('commission_schemes', 'Commission management', 'wallet', ADMIN),
     ('team', 'Team management', 'leads', ADMIN),
     ('door_handles', 'Door handle list', 'products', ADMIN),
