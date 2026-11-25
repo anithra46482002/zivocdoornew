@@ -369,6 +369,7 @@ def ensure_all():
         permission_ensure()
         erp_order_ensure()
         erp_sales_ensure()
+        sales_orders_ensure()
         invoice_ensure()
         from .leadcrm import ensure as crm_ensure
         crm_ensure()
@@ -394,3 +395,10 @@ def salary_ensure():
          "template_name VARCHAR(120) NOT NULL, net_pay DECIMAL(12,2) NOT NULL DEFAULT 0, details MEDIUMTEXT NULL, status VARCHAR(12) NOT NULL DEFAULT 'pending', "
          "submitted_by INT NULL, submitted_at DATETIME DEFAULT CURRENT_TIMESTAMP, approved_by INT NULL, approved_at DATETIME NULL, "
          "UNIQUE KEY salary_user_period (user_id, period), KEY salary_status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")
+
+
+def sales_orders_ensure():
+    for column, definition in (('customer', 'VARCHAR(190) NULL'), ('phone', 'VARCHAR(40) NULL'), ('order_date', 'DATE NULL'),
+                               ('assigned_to', 'INT NULL'), ('hidden', 'TINYINT NOT NULL DEFAULT 0')):
+        if not db.one('SHOW COLUMNS FROM erp_sales_orders LIKE %s', [column]):
+            db.q('ALTER TABLE erp_sales_orders ADD COLUMN ' + column + ' ' + definition)

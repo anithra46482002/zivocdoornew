@@ -26,6 +26,7 @@ from .receipts import receipt_action
 from .invoices import invoice_action
 from .permissions import permission_action
 from .payables import payables_action
+from .erpsales import so_assign, so_delete
 from .stocks import FILTER_KEYS, stock_action
 from .uploads import image_info, read_upload
 from .workflow import wf_action, wf_production_gate, wf_survey
@@ -467,6 +468,8 @@ def _reminder_reschedule(u):
 SIMPLE_ACTIONS['done'] = _mark_done
 SIMPLE_ACTIONS['reminder_reschedule'] = _reminder_reschedule
 SIMPLE_ACTIONS['customer_create'] = customer_create
+SIMPLE_ACTIONS['so_assign'] = so_assign
+SIMPLE_ACTIONS['so_delete'] = so_delete
 
 
 def _dispatch(action, u):
