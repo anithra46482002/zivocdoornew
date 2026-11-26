@@ -1,4 +1,4 @@
-<div class="page-heading{{ ' ph-order' if order_view else '' }}"><div><h1>{{ ('Order #%04d' % edit['order']['id']) if order_view else (edit['voucher'] if edit else 'Create Quotation') }}</h1>{% if order_view %}<p class="zf-order-id">Order ID : <strong>#{{ '%04d' % edit['order']['id'] }}</strong></p>{% endif %}</div>{% if order_view %}<a href="?page=orders">My Orders →</a>{% else %}<a href="?page=quotations">Quotation Details →</a>{% endif %}</div>
+<div class="page-heading{{ ' ph-order' if order_view else '' }}"><div><h1>{{ ('Order ' ~ order_no(edit['order'])) if order_view else (edit['voucher'] if edit else 'Create Quotation') }}</h1>{% if order_view %}<p class="zf-order-id">Order ID : <strong>{{ order_no(edit['order']) }}</strong></p>{% endif %}</div>{% if order_view %}<a href="?page=orders">My Orders →</a>{% else %}<a href="?page=quotations">Quotation Details →</a>{% endif %}</div>
 {% if not wf_can_edit(u) and not order_view %}<p class="notice">Sales or admin access is required to create a quotation.</p>
 {% elif edit_error %}<p class="notice error">{{ edit_error }}</p>
 {% else %}
@@ -67,7 +67,7 @@
 <form method="post" class="qt-dialog-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="qt_approve"><input type="hidden" name="order_id" value="{{ edit['order']['id'] }}">
 <div class="qt-dialog-head"><h3 id="qt-approve-title">Approve order</h3><button type="button" class="qt-dialog-x" data-qt-close aria-label="Close">✕</button></div>
 <p class="qt-confirm-text">Are you sure you want to approve this order?</p>
-<p class="qt-voucher">Order No : <strong>#{{ '%04d' % edit['order']['id'] }}</strong></p>
+<p class="qt-voucher">Order No : <strong>{{ order_no(edit['order']) }}</strong></p>
 <div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">Yes, approve</button></div>
 </form></dialog>{% endif %}
 {% if order_view and u['role'] in ('salesman', 'freelancer') and rc_remaining > 0 %}<dialog class="qt-dialog" id="qt-receipt-request-dialog" aria-labelledby="qt-receipt-request-title">
@@ -76,21 +76,21 @@
 <p class="qt-confirm-text">Generate a receipt for this order. You can issue several receipts until the grand total is received. Grand total Rs. {{ '%.2f' % rc_total }}, balance available Rs. {{ '%.2f' % rc_remaining }}.</p>
 <label>Mode of payment<select name="payment_method" required>{% for m in rc_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></label>
 <label>Amount<input type="number" name="amount" min="0.01" max="{{ '%.2f' % rc_remaining }}" step="0.01" placeholder="0.00" required></label>
-<p class="qt-voucher">Order No : <strong>#{{ '%04d' % edit['order']['id'] }}</strong></p>
+<p class="qt-voucher">Order No : <strong>{{ order_no(edit['order']) }}</strong></p>
 <div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">Generate</button></div>
 </form></dialog>{% endif %}
 {% if order_view and u['role'] in ('admin', 'salesman', 'freelancer') and edit['approval_status'] == 'approved' and not edit['invoice'] %}{% set cm = edit['commission'] if u['role'] == 'admin' else None %}<dialog class="qt-dialog" id="qt-invoice-dialog" aria-labelledby="qt-invoice-title">
 {{ start_form("invoice_request", "qt-dialog-form") }}<input type="hidden" name="order_id" value="{{ edit['order']['id'] }}">
 <div class="qt-dialog-head"><h3 id="qt-invoice-title">Request invoice</h3><button type="button" class="qt-dialog-x" data-qt-close aria-label="Close">&#10005;</button></div>
 <p class="qt-confirm-text">Send an invoice request to the finance team for this approved order?</p>
-<p class="qt-voucher">Order No : <strong>#{{ '%04d' % edit['order']['id'] }}</strong></p>
+<p class="qt-voucher">Order No : <strong>{{ order_no(edit['order']) }}</strong></p>
 {% if cm %}<div class="cm-invoice-sum"><p><span>Total items</span><strong>{{ cm['quantity'] }}</strong></p><p><span>Subtotal</span><strong>{{ money(cm['subtotal']) }}</strong></p><p><span>Customer discount</span><strong>{{ money(cm['discount']) }}</strong></p>{% if cm['eligible'] %}<p><span>Scheme</span><strong>{{ cm['scheme'] or 'None' }}</strong></p><p><span>Commission rate</span><strong>{{ '%g' % cm['rate'] }}%</strong></p><p><span>Commission on subtotal</span><strong>{{ money(cm['gross']) }}</strong></p><p class="cm-total"><span>Salesman commission (after discount)</span><strong>{{ money(cm['amount']) }}</strong></p>{% else %}<p class="cm-note">No commission applies to this order.</p>{% endif %}</div>{% endif %}
 <div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">Request invoice</button></div>
 </form></dialog>{% endif %}
 {% if order_view and u['role'] == 'admin' %}{% set dl_other = dl_current and dl_current['vehicle_type'] == 'other' %}<dialog class="qt-dialog qt-blur-dialog" id="qt-delivery-dialog" aria-labelledby="qt-delivery-title">
 {{ start_form("delivery_save", "qt-dialog-form") }}<input type="hidden" name="order_id" value="{{ edit['order']['id'] }}">
 <div class="qt-dialog-head"><h3 id="qt-delivery-title">{{ 'Reschedule delivery' if dl_current else 'Create delivery schedule' }}</h3><button type="button" class="qt-dialog-x" data-qt-close aria-label="Close">✕</button></div>
-<p class="qt-voucher">Order No : <strong>#{{ '%04d' % edit['order']['id'] }}</strong></p>
+<p class="qt-voucher">Order No : <strong>{{ order_no(edit['order']) }}</strong></p>
 <label>Delivery date<input type="date" name="delivery_date" min="{{ today }}" value="{{ dl_current['delivery_date'] if dl_current else '' }}" required></label>
 <fieldset class="dl-vehicle"><legend>Vehicle</legend>
 <label class="dl-opt"><input type="radio" name="vehicle_type" value="company" {{ '' if dl_other else 'checked' }}> Company Vehicle</label>
@@ -105,7 +105,7 @@
 <form method="post" class="qt-dialog-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="qt_duplicate"><input type="hidden" name="order_id" value="{{ edit['order']['id'] }}">
 <div class="qt-dialog-head"><h3 id="qt-duplicate-title">Duplicate order</h3><button type="button" class="qt-dialog-x" data-qt-close aria-label="Close">✕</button></div>
 <p class="qt-confirm-text">Create a new order from this one? It will be sent to admin for approval.</p>
-<p class="qt-voucher">Order No : <strong>#{{ '%04d' % edit['order']['id'] }}</strong></p>
+<p class="qt-voucher">Order No : <strong>{{ order_no(edit['order']) }}</strong></p>
 <div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">Yes, duplicate</button></div>
 </form></dialog>{% endif %}
 {% if not order_view %}<dialog class="qt-dialog qt-del-dialog"

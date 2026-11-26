@@ -2,7 +2,7 @@
 <a class="back" href="?page=orders">← All orders</a><div class="page-heading"><div><h1>{{ o['customer'] }}</h1></div><span class="badge">{{ o['source'] }}</span></div>
 <section class="card"><h2>Order details</h2>
 <div class="metric"><span>Party</span><strong>{{ o['customer'] }}</strong></div>
-<div class="metric"><span>Order No</span><strong>#{{ '%04d' % o['id'] }}</strong></div>
+<div class="metric"><span>Order No</span><strong>{{ order_no(o) }}</strong></div>
 <div class="metric"><span>Phone Number</span><strong>{{ o['phone'] }}</strong></div>
 <div class="metric"><span>Place</span><strong>{{ o['address'] }}{% if q_details.get('district') %}, {{ q_details['district'] }}{% endif %}{% if q_details.get('state') %}, {{ q_details['state'] }}{% endif %}{% if q_details.get('postal_code') %} - {{ q_details['postal_code'] }}{% endif %}</strong></div>
 {% if quote %}<div class="metric"><span>Quotation ID</span><strong>{{ wf_quote_number(quote) }}</strong></div>

@@ -2,7 +2,7 @@ import json
 
 from . import config, db
 from .core import AppError
-from .helpers import require_admin, to_int, val
+from .helpers import order_no, require_admin, to_int, val
 from .workflow import wf_quote_number
 
 ENTITIES = ('lead', 'order', 'quotation')
@@ -67,7 +67,7 @@ def _record(kind, record_id):
         row = db.one('SELECT o.*,u.name salesman FROM orders o JOIN users u ON u.id=o.salesman_id WHERE o.id=%s', [record_id])
         if not row:
             raise AppError('Order unavailable.')
-        return row, 'Order #%04d' % int(row['id']), row['customer'], ('orders', 'id')
+        return row, 'Order ' + order_no(row), row['customer'], ('orders', 'id')
     row = db.one('SELECT q.*,o.customer,o.phone FROM wf_quotations q JOIN orders o ON o.id=q.order_id WHERE q.id=%s', [record_id])
     if not row:
         raise AppError('Quotation unavailable.')
@@ -82,6 +82,13 @@ def delete_record(kind, record_id, u):
     counts = {}
     files = []
     db.begin()
+    erp_name = None
+    if kind == "order":
+        erp_name = row.get("erp_sales_order")
+    elif kind == "quotation":
+        erp_name = (db.one("SELECT erp_sales_order FROM orders WHERE id=%s", [row["order_id"]]) or {}).get("erp_sales_order")
+    if erp_name:
+        db.q("UPDATE erp_sales_orders SET hidden=1 WHERE name=%s", [erp_name])
     edges = _edges()
     if kind == 'lead':
         for edge in edges.get('leads', []):

@@ -30,7 +30,7 @@
 </tbody></table></div>
 <h3 class="cm-sub">Recent commissions</h3>
 <div class="table-scroll"><table class="cm-table"><thead><tr><th>Invoice</th><th>Order</th><th>Salesman</th><th>Items</th><th>Subtotal</th><th>Rate</th><th>Discount</th><th>Commission</th></tr></thead><tbody>
-{% for r in cm_reports['recent'] %}<tr><td>{{ r['invoice_no'] or '-' }}</td><td><a href="?page=order&id={{ r['order_id'] }}">#{{ '%04d' % r['order_id'] }}</a> {{ r['customer'] }}</td><td>{{ r['name'] }}</td><td>{{ r['quantity'] if r['quantity'] is not none else '-' }}</td><td>{{ money(r['subtotal']) if r['subtotal'] is not none else '-' }}</td><td>{{ ('%g' % r['rate'] ~ '%') if r['rate'] is not none else '-' }}</td><td>{{ money(r['discount']) if r['discount'] is not none else '-' }}</td><td><strong>{{ money(r['amount']) }}</strong></td></tr>{% else %}<tr><td colspan="8" class="muted">No commissions yet.</td></tr>{% endfor %}
+{% for r in cm_reports['recent'] %}<tr><td>{{ r['invoice_no'] or '-' }}</td><td><a href="?page=order&id={{ r['order_id'] }}">{{ order_label(r['order_id']) }}</a> {{ r['customer'] }}</td><td>{{ r['name'] }}</td><td>{{ r['quantity'] if r['quantity'] is not none else '-' }}</td><td>{{ money(r['subtotal']) if r['subtotal'] is not none else '-' }}</td><td>{{ ('%g' % r['rate'] ~ '%') if r['rate'] is not none else '-' }}</td><td>{{ money(r['discount']) if r['discount'] is not none else '-' }}</td><td><strong>{{ money(r['amount']) }}</strong></td></tr>{% else %}<tr><td colspan="8" class="muted">No commissions yet.</td></tr>{% endfor %}
 </tbody></table></div></section>
 {% endif %}
 </div>

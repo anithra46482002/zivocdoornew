@@ -14,7 +14,7 @@ from .core import (AppError, Redirect, add_days, add_months, fnum, hash_equals, 
 from .deletion import log_listing
 from .doorhandles import dh_brands
 from .drawing import wf_drawing_svg
-from .helpers import STAGES, cm_text, cm_unit, dim_unit, csrf_token, next_stage, owner, privileged, redirect, reset_user_cache, to_int, user
+from .helpers import STAGES, order_label, order_no, cm_text, cm_unit, dim_unit, csrf_token, next_stage, owner, privileged, redirect, reset_user_cache, to_int, user
 from .hr import hr_advance_total, hr_attendance, hr_employee, hr_month, hr_workdays
 from .leads import lead_form_values, lead_listing, party_people, phone_owner
 from .avatars import refresh as avatar_refresh
@@ -27,7 +27,7 @@ from .delivery import ctx_delivery, delivery_dialog_ctx
 from .vehicles import ctx_vehicles
 from .receipts import ctx_order_receipts, receipt_dialog_ctx, receipt_file
 from .invoices import ctx_sales_invoice, ctx_sales_invoices, invoice_file
-from .erpsales import ctx_sales_orders
+from .erpsales import ctx_sales_orders, sync_orders
 from .payables import ctx_payables_commission
 from .salary import ctx_payables_salary, salary_pdf
 from .permissions import ctx_permissions, eligible, sidebar
@@ -164,6 +164,7 @@ def ctx_lead_create(u, all_access):
 
 
 def ctx_orders(u, all_access):
+    sync_orders()
     lead_id = None
     if request.args.get('lead_id'):
         try:
@@ -220,9 +221,9 @@ def ctx_orders(u, all_access):
         where.append('(' + ' OR '.join(conds) + ')')
     search = args.get('search', '').strip()[:100]
     if search:
-        where.append('(o.customer LIKE %s OR o.phone LIKE %s OR CAST(o.id AS CHAR) LIKE %s OR u.name LIKE %s)')
+        where.append('(o.customer LIKE %s OR o.phone LIKE %s OR CAST(o.id AS CHAR) LIKE %s OR u.name LIKE %s OR o.erp_sales_order LIKE %s)')
         like = '%' + search + '%'
-        params.extend([like] * 4)
+        params.extend([like] * 5)
     party = args.get('party', '').strip()[:100]
     if party:
         where.append('o.customer LIKE %s')
@@ -251,8 +252,10 @@ def ctx_orders(u, all_access):
         ' ORDER BY o.id DESC LIMIT %d OFFSET %d' % (limit, offset), params)
     roles = [r['role'] for r in db.rows('SELECT DISTINCT cu.role FROM orders o JOIN users cu ON cu.id=o.salesman_id ORDER BY cu.role')] if all_access else []
     parties = [r['customer'] for r in db.rows("SELECT DISTINCT o.customer FROM orders o WHERE " + scope_clause + " AND o.customer IS NOT NULL AND o.customer<>'' AND o.id NOT IN (SELECT order_id FROM wf_quotations WHERE converted_at IS NULL) ORDER BY o.customer LIMIT 1000")]
+    assignees = db.rows("SELECT id,name,role FROM users WHERE active=1 AND role IN ('salesman','freelancer','fabricator','admin') ORDER BY name") if admin else []
     keys = list(STAGES.keys())
     for row in orders:
+
         index = keys.index(row['stage']) if row['stage'] in keys else 0
         row['progress'] = int(round((index + 1) * 100 / len(keys)))
         row['verified'] = row['stage'] in ('verified', 'production')
@@ -264,7 +267,7 @@ def ctx_orders(u, all_access):
             row['operation'] = STAGES.get(row['stage'], row['stage'])
     keep = {key: value for key, value in (('from', date_from), ('to', date_to), ('stage', stage), ('search', search), ('limit', limit), ('tab', tab), ('role', role), ('party', party)) if value not in ('', None)}
     return {
-        'request_lead': lead_id, 'orders': orders, 'f_from': date_from, 'f_to': date_to, 'f_stage': stage, 'f_search': search, 'f_role': role, 'role_base': urlencode({k: v for k, v in keep.items() if k != 'role'}, doseq=True), 'roles': roles, 'f_party': party, 'parties': parties, 'f_limit': limit, 'o_tab': tab,
+        'request_lead': lead_id, 'orders': orders, 'o_assignees': assignees, 'f_from': date_from, 'f_to': date_to, 'f_stage': stage, 'f_search': search, 'f_role': role, 'role_base': urlencode({k: v for k, v in keep.items() if k != 'role'}, doseq=True), 'roles': roles, 'f_party': party, 'parties': parties, 'f_limit': limit, 'o_tab': tab,
         'o_count': count, 'o_amount': float(count_row['amount']), 'o_qty': float(qty_row['qty']), 'o_page': page_no, 'o_pages': pages,
         'o_offset': offset, 'o_query': urlencode(keep, doseq=True), 'o_range': bool(date_from or date_to), 'op_filters': op_filters,
     }
@@ -651,6 +654,7 @@ def ctx_quotation_create(u, all_access):
 
 
 def ctx_quotations(u):
+    sync_orders()
     try:
         listing = qt_listing(request.args, u)
         error = None
@@ -1261,7 +1265,7 @@ def register(app):
     app.jinja_env.globals.update(
         wf_label=wf_label, wf_quote_number=wf_quote_number, wf_quote_status=wf_quote_status, wf_can_edit=wf_can_edit, eligible=eligible, wf_latest_drawing=wf_latest_drawing,
         positive_value=positive_value, privileged=privileged, WF_MEASURES=WF_MEASURES, STAGES=STAGES, csrf_token=csrf_token, to_int=to_int,
-        asset_version=asset_version, fnum=fnum, now_year=lambda: php_date('Y'),
+        asset_version=asset_version, fnum=fnum, order_no=order_no, order_label=order_label, now_year=lambda: php_date('Y'),
     )
     app.add_url_rule('/', 'index', index, methods=['GET', 'POST'])
     app.add_url_rule('/index.php', 'index_php', index, methods=['GET', 'POST'])

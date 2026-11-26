@@ -12,7 +12,7 @@ from .core import AppError, now, php_date
 from .commission import settle_order
 from .erporders import push_payment_entry
 
-from .helpers import owner, positive, privileged, required, to_int, user
+from .helpers import order_label, owner, positive, privileged, required, to_int, user
 from .workflow import wf_id, wf_log
 
 METHODS = ('Cash', 'Bank', 'Cheque')
@@ -152,7 +152,7 @@ def receipt_action(action, u):
             raise AppError('Amount cannot exceed the remaining balance of Rs. {:,.2f}.'.format(max(remaining, 0)))
         db.q('INSERT INTO order_receipts(order_id,requested_by,req_method,req_amount) VALUES (%s,%s,%s,%s)', [oid, u['id'], method, amount])
         rc = db.one('SELECT * FROM order_receipts WHERE id=%s FOR UPDATE', [db.insert_id()])
-        _issue(rc, order, u, method, amount, 'Order #%04d' % oid)
+        _issue(rc, order, u, method, amount, 'Order ' + order_label(oid))
         db.commit()
         session['back_to_order'] = oid
         return True

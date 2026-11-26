@@ -1,10 +1,11 @@
 import json
 import logging
+import re
 import time
 from urllib.parse import urlencode
 
 from . import config, db
-from .core import AppError
+from .core import AppError, add_days, today
 from .erporders import _call
 from .helpers import privileged, require_admin, required, to_int, val
 
@@ -215,3 +216,118 @@ def so_delete(u):
     if not db.one('SELECT name FROM erp_sales_orders WHERE name=%s', [name]):
         raise AppError('Sales order unavailable.')
     db.q('UPDATE erp_sales_orders SET hidden=1 WHERE name=%s', [name])
+
+
+def _plain(text):
+    text = re.sub(r'<\s*br\s*/?>', '\n', str(text or ''), flags=re.I)
+    text = re.sub(r'<[^>]+>', '', text)
+    return '\n'.join(line.strip() for line in text.splitlines() if line.strip())
+
+
+def _prepare_items(doc):
+    from .catalog import local_product
+    prepared = []
+    for item in doc.get('items') or []:
+        code = str(item.get('item_code') or '').strip()
+        quantity = int(round(float(item.get('qty') or 0)))
+        if not code or quantity < 1:
+            continue
+        price = round(float(item.get('rate') or 0), 2)
+        name = str(item.get('item_name') or code)[:150]
+        product_id = local_product({'code': code, 'name': name, 'description': str(item.get('description') or ''), 'price': price})
+        prepared.append((product_id, quantity, price, name))
+    return prepared
+
+
+def _add_items(oid, prepared):
+    lines = []
+    for product_id, quantity, price, name in prepared:
+        db.q('INSERT INTO order_items(order_id,product_id,quantity,unit_price) VALUES (%s,%s,%s,%s)', [oid, product_id, quantity, price])
+        lines.append((int(db.insert_id()), quantity, price, name))
+    return lines
+
+
+def _import_one(row, doc, default_id):
+    owner_id = int(row['assigned_to'] or default_id)
+    person = db.one('SELECT id,commission_rate FROM users WHERE id=%s AND active=1', [owner_id])
+    if not person:
+        person = db.one('SELECT id,commission_rate FROM users WHERE id=%s', [default_id])
+    owner_id = int(person['id'])
+    day = str(row['order_date'] or doc.get('transaction_date') or today())[:10]
+    due = str(doc.get('delivery_date') or '')[:10]
+    if not due or due < day:
+        due = add_days(day, 30)
+    customer = str(doc.get('customer_name') or row['customer'] or doc.get('customer') or 'Customer')[:150]
+    phone = str(doc.get('contact_mobile') or doc.get('contact_phone') or row['phone'] or '')[:30]
+    address = _plain(doc.get('address_display'))
+    grand = round(float(doc.get('grand_total') or row['grand_total'] or 0), 2)
+    discount = round(float(doc.get('discount_amount') or 0), 2)
+    tax = round(float(doc.get('total_taxes_and_charges') or 0), 2)
+    subtotal = round(float(doc.get('total') or (grand + discount - tax)), 2)
+    prepared = _prepare_items(doc)
+    db.begin()
+    try:
+        db.q("INSERT INTO orders(salesman_id,customer,phone,address,source,total,advance,commission_rate,stage,created_at,erp_sales_order) "
+             "VALUES (%s,%s,%s,%s,'admin',%s,%s,%s,'order',%s,%s)",
+             [owner_id, customer, phone, address, grand, float(row['advance_paid'] or 0), person['commission_rate'], day + ' 00:00:00', row['name']])
+        oid = int(db.insert_id())
+        lines = _add_items(oid, prepared)
+        db.q('INSERT INTO wf_surveys(order_id,updated_by) VALUES (%s,%s)', [oid, owner_id])
+        details = {'customer_type': 'existing', 'address1': address.split('\n')[0] if address else '', 'state': 'Kerala', 'erp_customer': str(doc.get('customer') or '')}
+        db.q("INSERT INTO wf_quotations(order_id,revision,survey_revision,status,quote_date,valid_until,subtotal,discount,tax_rate,tax,installation,transport,additional,"
+             "grand_total,terms,payment_terms,delivery,notes,company_snapshot,updated_by,customer_details,discount_type,discount_value,converted_at) "
+             "VALUES (%s,1,0,'sent',%s,%s,%s,%s,0,%s,0,0,0,%s,'','','','',%s,%s,%s,'amount',%s,%s)",
+             [oid, day, due, subtotal, discount, tax, grand, json.dumps(config.COMPANY or {'name': 'ZIVOC Doors'}), owner_id, json.dumps(details), discount, day + ' 00:00:00'])
+        qid = int(db.insert_id())
+        for item_id, quantity, price, name in lines:
+            db.q('INSERT INTO wf_quotation_items(quotation_id,order_item_id,quantity,unit_price,line_total,snapshot) VALUES (%s,%s,%s,%s,%s,%s)',
+                 [qid, item_id, quantity, price, round(quantity * price, 2), json.dumps({'name': name, 'location': 'Survey pending'})])
+        db.q("INSERT INTO order_history(order_id,actor_id,stage,note) VALUES (%s,%s,'order',%s)", [oid, owner_id, 'Imported from ERPNext sales order ' + row['name'] + '.'])
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+
+def import_orders(limit=20):
+    if not config.ERP_TOKEN or not config.ERP_BASE_URL:
+        return 0
+    pending = db.rows(
+        "SELECT e.* FROM erp_sales_orders e WHERE e.hidden=0 AND e.docstatus<>2 AND COALESCE(e.status,'')<>%s "
+        "AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.erp_sales_order=e.name) ORDER BY e.order_date,e.name LIMIT %s", [MISSING, int(limit)])
+    if not pending:
+        return 0
+    default = db.one("SELECT id FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1")
+    if not default:
+        return 0
+
+    done = 0
+    for row in pending:
+        try:
+            doc = _call('GET', '/api/resource/Sales Order/' + row['name']).get('data') or {}
+            _import_one(row, doc, int(default['id']))
+            done += 1
+        except Exception:
+            log.exception('Could not import sales order %s', row['name'])
+    return done
+
+
+def sync_orders():
+    sync_all()
+    return import_orders()
+
+
+def order_assign(u):
+    require_admin(u)
+    oid = to_int(val('id'))
+    user_id = to_int(val('salesman_id'))
+    order = db.one('SELECT id,erp_sales_order FROM orders WHERE id=%s', [oid])
+    if not order:
+        raise AppError('Order unavailable.')
+    person = db.one("SELECT id,commission_rate FROM users WHERE id=%s AND active=1 AND role IN ('salesman','freelancer','fabricator','admin')", [user_id])
+    if not person:
+        raise AppError('Select an active team member.')
+    db.q('UPDATE orders SET salesman_id=%s WHERE id=%s', [person['id'], oid])
+    db.q('UPDATE wf_quotations SET updated_by=%s WHERE order_id=%s', [person['id'], oid])
+    if order['erp_sales_order']:
+        db.q('UPDATE erp_sales_orders SET assigned_to=%s WHERE name=%s', [person['id'], order['erp_sales_order']])

@@ -3,6 +3,7 @@ import logging
 from . import config, db
 from .core import AppError, now, post, today
 from .erporders import _call, _headers
+from .helpers import order_label
 from .salary import salary_action
 
 log = logging.getLogger(__name__)
@@ -15,7 +16,7 @@ SELECT = ('SELECT c.id,c.order_id,c.salesman_id,c.erp_journal_entry,c.released_a
 def _voucher(row):
     if row.get('quote_id'):
         return 'ZIV-Q-' + str(row['quote_date'])[:4] + '-' + str(int(row['quote_id'])).zfill(5)
-    return '#%04d' % int(row['order_id'])
+    return order_label(row['order_id'])
 
 
 def ctx_payables_commission(u):

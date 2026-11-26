@@ -96,6 +96,18 @@ def owner(table, record_id, u):
     return record
 
 
+def order_no(order):
+    erp = str(order.get("erp_sales_order") or "").strip()
+    return erp or "#%04d" % int(order["id"])
+
+def order_label(oid):
+    from flask import g
+    cache = g.__dict__.setdefault("_order_labels", {})
+    key = int(oid or 0)
+    if key not in cache:
+        row = db.one("SELECT id,erp_sales_order FROM orders WHERE id=%s", [key])
+        cache[key] = order_no(row) if row else "#%04d" % key
+    return cache[key]
 def salesman(u):
     if not privileged(u):
         return int(u['id'])
