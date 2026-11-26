@@ -741,3 +741,21 @@ input[type=checkbox][name^="perm["]:disabled{opacity:.55;cursor:not-allowed}
 .zv-toast svg{width:20px;height:20px;flex:none}
 @media(max-width:700px){.zv-toast{right:14px;bottom:84px}}
 @media(max-width:700px){.ov-pop.rp-pop,.ld-icons .ov-pop.rp-pop{position:fixed;left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(320px,calc(100vw - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;z-index:1000;box-shadow:0 0 0 100vmax #1a123a59,0 14px 34px #2a1a6a40}}
+
+main,.shell{min-width:0;max-width:100%}
+.ol-card{min-width:0;max-width:100%}
+.rt-tabs{max-width:100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.rt-tabs::-webkit-scrollbar{display:none}
+.rt-tabs .ld-tab{flex:none;white-space:nowrap}
+.ld-ibtn{flex:none}
+@media(max-width:700px){
+html,body{max-width:100%;overflow-x:hidden}
+.ld-bar{flex-wrap:wrap;gap:8px}
+.ld-icons{flex-wrap:wrap;justify-content:flex-end;max-width:100%;gap:8px}
+.ld-icons .ov-cal,.ld-icons .ov-cal summary.round{width:40px;height:40px}
+.ld-ibtn{width:40px;height:40px}
+.pf-btn{height:40px;max-width:130px}
+.ld-dialog,.qt-dialog{width:calc(100vw - 24px);max-width:calc(100vw - 24px);margin:auto}
+.ld-dialog-form,.qt-dialog-form{padding:16px}
+.qt-dialog-grid{grid-template-columns:1fr}
+}
