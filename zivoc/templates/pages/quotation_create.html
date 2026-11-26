@@ -1,4 +1,4 @@
-<div class="page-heading{{ ' ph-order' if order_view else '' }}"><div><h1>{{ ('Order ' ~ order_no(edit['order'])) if order_view else (edit['voucher'] if edit else 'Create Quotation') }}</h1>{% if order_view %}<p class="zf-order-id">Order ID : <strong>{{ order_no(edit['order']) }}</strong></p>{% endif %}</div>{% if order_view %}<a href="?page=orders">My Orders →</a>{% else %}<a href="?page=quotations">Quotation Details →</a>{% endif %}</div>
+<div class="page-heading{{ ' ph-order' if order_view else '' }}"><div><h1>{{ order_no(edit['order']) if order_view else (edit['voucher'] if edit else 'Create Quotation') }}</h1>{% if order_view %}<p class="zf-order-id">Order ID : <strong>{{ order_no(edit['order']) }}</strong></p>{% endif %}</div>{% if order_view %}<a href="?page=orders">My Orders →</a>{% else %}<a href="?page=quotations">Quotation Details →</a>{% endif %}</div>
 {% if not wf_can_edit(u) and not order_view %}<p class="notice">Sales or admin access is required to create a quotation.</p>
 {% elif edit_error %}<p class="notice error">{{ edit_error }}</p>
 {% else %}

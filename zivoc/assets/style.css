@@ -740,3 +740,4 @@ input[type=checkbox][name^="perm["]:disabled{opacity:.55;cursor:not-allowed}
 .zv-toast.show{opacity:1;transform:none}
 .zv-toast svg{width:20px;height:20px;flex:none}
 @media(max-width:700px){.zv-toast{right:14px;bottom:84px}}
+@media(max-width:700px){.ov-pop.rp-pop,.ld-icons .ov-pop.rp-pop{position:fixed;left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(320px,calc(100vw - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;z-index:1000;box-shadow:0 0 0 100vmax #1a123a59,0 14px 34px #2a1a6a40}}
