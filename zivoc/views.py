@@ -275,7 +275,13 @@ def ctx_orders(u, all_access):
 
 
 
+LB_TABS = (('employee', 'Employee'), ('freelancer', 'Freelancer'), ('products', 'Top-Selling Products'), ('customers', 'Top Customers'))
+
+
 def ctx_leaderboard(u):
+    tab = request.args.get('tab', 'employee')
+    if tab not in dict(LB_TABS):
+        tab = 'employee'
     date_from = date_to = ''
     try:
         date_from = wf_date(request.args['from']) if request.args.get('from') else ''
@@ -293,14 +299,35 @@ def ctx_leaderboard(u):
     if date_to:
         where.append('q.converted_at<%s')
         params.append(add_days(date_to, 1))
-    rows = db.rows(
-        'SELECT x.id,x.name,x.role,x.avatar,COUNT(*) orders,COALESCE(SUM(q.subtotal),0) subtotal FROM wf_quotations q '
-        'JOIN orders o ON o.id=q.order_id JOIN users x ON x.id=o.salesman_id WHERE ' + ' AND '.join(where) +
-        ' GROUP BY x.id,x.name,x.role,x.avatar ORDER BY subtotal DESC,orders DESC,x.name', params)
+    cond = ' AND '.join(where)
+    rows = []
+    if tab in ('employee', 'freelancer'):
+        role_sql = "x.role='freelancer'" if tab == 'freelancer' else "x.role<>'freelancer'"
+        data = db.rows(
+            'SELECT x.id,x.name,x.role,x.avatar,COUNT(*) orders,COALESCE(SUM(q.subtotal),0) subtotal FROM wf_quotations q '
+            'JOIN orders o ON o.id=q.order_id JOIN users x ON x.id=o.salesman_id WHERE ' + cond + ' AND ' + role_sql +
+            ' GROUP BY x.id,x.name,x.role,x.avatar ORDER BY subtotal DESC,orders DESC,x.name', params)
+        for r in data:
+            rows.append({'id': r['id'], 'name': r['name'], 'photo': bool(r['avatar']), 'sub': '%s \u00b7 %d order%s' % (str(r['role']).capitalize(), int(r['orders']), '' if int(r['orders']) == 1 else 's'),
+                         'amount': float(r['subtotal']), 'orders': int(r['orders'])})
+    elif tab == 'products':
+        data = db.rows(
+            'SELECT p.id,p.name,COALESCE(SUM(qi.quantity),0) qty,COALESCE(SUM(qi.line_total),0) subtotal FROM wf_quotations q '
+            'JOIN wf_quotation_items qi ON qi.quotation_id=q.id JOIN order_items oi ON oi.id=qi.order_item_id JOIN products p ON p.id=oi.product_id '
+            'WHERE ' + cond + ' GROUP BY p.id,p.name ORDER BY qty DESC,subtotal DESC,p.name', params)
+        for r in data:
+            rows.append({'id': r['id'], 'name': r['name'], 'photo': False, 'sub': '%d unit%s sold' % (int(r['qty']), '' if int(r['qty']) == 1 else 's'),
+                         'amount': float(r['subtotal']), 'orders': int(r['qty'])})
+    else:
+        data = db.rows(
+            'SELECT o.customer name,COUNT(*) orders,COALESCE(SUM(q.subtotal),0) subtotal FROM wf_quotations q JOIN orders o ON o.id=q.order_id '
+            'WHERE ' + cond + ' GROUP BY o.customer ORDER BY subtotal DESC,orders DESC,o.customer', params)
+        for index, r in enumerate(data):
+            rows.append({'id': index + 1, 'name': r['name'], 'photo': False, 'sub': '%d order%s' % (int(r['orders']), '' if int(r['orders']) == 1 else 's'),
+                         'amount': float(r['subtotal']), 'orders': int(r['orders'])})
     for index, row in enumerate(rows):
         row['rank'] = index + 1
-        row['subtotal'] = float(row['subtotal'])
-    return {'lb_rows': rows, 'lb_total': sum(r['subtotal'] for r in rows), 'lb_orders': sum(int(r['orders']) for r in rows),
+    return {'lb_rows': rows, 'lb_tab': tab, 'lb_tabs': LB_TABS, 'lb_total': sum(r['amount'] for r in rows), 'lb_orders': sum(r['orders'] for r in rows),
             'f_from': date_from, 'f_to': date_to}
 
 

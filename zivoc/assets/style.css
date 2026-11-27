@@ -759,3 +759,63 @@ html,body{max-width:100%;overflow-x:hidden}
 .ld-dialog-form,.qt-dialog-form{padding:16px}
 .qt-dialog-grid{grid-template-columns:1fr}
 }
+
+.lbp-card{max-width:520px;margin-inline:auto}
+.lbp-podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:10px;align-items:end;margin:8px 0 18px}
+.lbp-spot{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-width:0;position:relative}
+.lbp-crown{width:30px;height:30px;margin-bottom:-6px}
+.lbp-ring{position:relative;width:72px;height:72px;border-radius:50%;padding:3px;background:#fff;border:3px solid var(--purple)}
+.lbp-p1 .lbp-ring{width:92px;height:92px;border-color:#f5b800}
+.lbp-p3 .lbp-ring{border-color:#f07a1a}
+.lbp-av{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;font-weight:700;font-size:22px;background:#ece7ff;color:var(--purple)}
+.lbp-img{display:block;width:100%;height:100%;object-fit:cover}
+.lbp-badge{position:absolute;top:-6px;left:-6px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:#fff;background:var(--purple);border:2px solid #fff}
+.lbp-p1 .lbp-badge{display:none}
+.lbp-p3 .lbp-badge{background:#f07a1a;left:auto;right:-6px}
+.lbp-name{max-width:100%;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbp-coins{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--purple)}
+.lbp-p1 .lbp-coins{color:#d99a00}
+.lbp-p3 .lbp-coins{color:#e0661a}
+.lbp-coin{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#f5b800;color:#fff;font-style:normal;font-size:11px;font-weight:700}
+.lbp-sub{color:var(--muted);font-size:11.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbp-step{width:100%;display:grid;place-items:start center;padding-top:14px;border-radius:16px 16px 0 0;color:#fff;font-weight:700;font-size:20px;background:linear-gradient(#8a6cf0,#6d4fe0);height:76px;margin-top:8px}
+.lbp-p1 .lbp-step{background:linear-gradient(#ffc933,#f5b800);height:108px}
+.lbp-p3 .lbp-step{background:linear-gradient(#ff9a4d,#f07a1a);height:60px}
+.lbp-empty{visibility:hidden}
+.lbp-table{border-top:1px solid var(--line);padding-top:6px}
+.lbp-th,.lbp-row{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;padding:10px 4px}
+.lbp-th{font-size:12px;color:var(--muted)}
+.lbp-th span:last-child{text-align:right}
+.lbp-row{border-top:1px solid var(--line)}
+.lbp-rk{font-weight:700;color:var(--muted)}
+.lbp-who{display:flex;align-items:center;gap:10px;min-width:0}
+.lbp-who .lbp-av{width:36px;height:36px;flex:none;font-size:15px}
+.lbp-who-t{display:flex;flex-direction:column;min-width:0}
+.lbp-who-t strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbp-who-t small{color:var(--muted);font-size:11.5px}
+.cu-del{display:inline-flex;align-items:center;gap:5px;min-height:0;padding:6px 10px;border-radius:9px;background:#fdecef;color:#d6334a;font-size:13px;font-weight:600}
+.cu-del:hover{background:#fbd5dc}
+@media(max-width:480px){.lbp-ring{width:60px;height:60px}.lbp-p1 .lbp-ring{width:76px;height:76px}.lbp-name{font-size:13px}}
+
+.lbp-card{max-width:1040px;width:100%}
+.lbp-body{display:grid;gap:24px;align-items:start}
+.lbp-body:not(.lbp-split) .lbp-podium{max-width:620px;width:100%;margin-inline:auto}
+.lbp-table{min-width:0}
+.lbp-row:hover{background:#faf9ff}
+@media(min-width:900px){
+.lbp-card{padding:28px 32px}
+.lbp-body.lbp-split{grid-template-columns:minmax(360px,1fr) minmax(360px,1fr);gap:40px}
+.lbp-podium{gap:14px;margin:12px 0}
+.lbp-ring{width:88px;height:88px}
+.lbp-p1 .lbp-ring{width:112px;height:112px}
+.lbp-name{font-size:15px}
+.lbp-step{height:96px;font-size:24px}
+.lbp-p1 .lbp-step{height:136px}
+.lbp-p3 .lbp-step{height:76px}
+.lbp-table{border-top:0;border-left:1px solid var(--line);padding:0 0 0 32px}
+.lbp-th,.lbp-row{grid-template-columns:56px 1fr auto;padding:12px 6px}
+.lbp-row:first-of-type{border-top:1px solid var(--line)}
+.lbp-who .lbp-av{width:42px;height:42px}
+}
+@media(min-width:1280px){.lbp-card{max-width:1180px}.lbp-p1 .lbp-ring{width:124px;height:124px}.lbp-ring{width:96px;height:96px}}
+@media(max-width:899px){.lbp-card{max-width:560px}}

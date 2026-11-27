@@ -128,3 +128,17 @@ def customer_create(u):
         _call('POST', '/api/resource/Contact', json=contact)
     _ensure_owner_table()
     db.q('INSERT IGNORE INTO customer_owners(customer_name,user_id) VALUES (%s,%s)', [name, int(u['id'])])
+
+
+def customer_delete(u):
+    from urllib.parse import quote
+    from .helpers import require_admin
+    require_admin(u)
+    if not config.ERP_TOKEN or not config.ERP_BASE_URL:
+        raise AppError('ERPNext is not configured.')
+    code = required('id', 140)
+    path = '/api/resource/Customer/' + quote(code, safe='')
+    found = _call('GET', path).get('data') or {}
+    _call('DELETE', path)
+    _ensure_owner_table()
+    db.q('DELETE FROM customer_owners WHERE customer_name=%s', [found.get('customer_name') or code])
