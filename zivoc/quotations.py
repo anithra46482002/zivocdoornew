@@ -475,6 +475,10 @@ def _qt_convert(u):
     if any(not str(details.get(k) or '').strip() for k in ('address1', 'postal_code', 'post_office', 'state', 'district')):
         raise AppError('Address 1, postal code, post office, state and district are required to convert to an order. Fill them in and save the quotation first.')
     db.q('UPDATE wf_quotations SET customer_details=%s WHERE id=%s', [json.dumps(details), quote['id']])
+    if order['lead_id']:
+        db.q('UPDATE leads SET address=%s,address2=%s,postal_code=%s,post_office=%s,state=%s,district=%s WHERE id=%s',
+             [details.get('address1', ''), details.get('address2', ''), details.get('postal_code', ''), details.get('post_office', ''),
+              details.get('state', ''), details.get('district', ''), order['lead_id']])
     survey = wf_survey(oid)
     covered = {int(r['order_item_id']) for r in db.rows('SELECT order_item_id FROM wf_measurements WHERE order_id=%s AND active=1', [oid])}
     if not _survey_done(survey) or any(int(i['id']) not in covered for i in wf_items(oid)):
