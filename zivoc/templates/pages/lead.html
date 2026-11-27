@@ -18,23 +18,15 @@
 
 {{ start_form('lead_followup', 'lc-form') }}<input type="hidden" name="id" value="{{ lead['id'] }}"><input type="hidden" name="outcome" value="" data-lc-outcome-input>
 <section class="card lc-card">
-<div class="lc-card-head"><h3>Follow up status</h3><span class="lc-card-tag">{{ lead['stage'] }}</span></div>
+<div class="lc-card-head"><h3>CALL OUTCOME LOGGER</h3><span class="lc-card-tag">{{ lead['stage'] }}</span></div>
 <div class="lc-outcomes">
 <button type="button" class="lc-out lc-out-connected" data-lc-outcome="connected"><i class="lc-dot"></i>Connected</button>
 <button type="button" class="lc-out lc-out-busy" data-lc-outcome="busy"><i class="lc-dot"></i>Busy / Call Back</button>
 <button type="button" class="lc-out lc-out-no_answer" data-lc-outcome="no_answer"><i class="lc-dot"></i>No Answer</button>
 <button type="button" class="lc-out lc-out-not_interested" data-lc-outcome="not_interested"><i class="lc-dot"></i>Not Interested</button>
-<button type="button" class="lc-out lc-out-hot_lead" data-lc-outcome="hot_lead"><i class="lc-dot"></i>Hot Lead</button>
-<button type="button" class="lc-out lc-out-followup_required" data-lc-outcome="followup_required"><i class="lc-dot"></i>Follow-up Required</button>
-<button type="button" class="lc-out lc-out-lost" data-lc-outcome="lost"><i class="lc-dot"></i>Lost</button>
-<button type="button" class="lc-out lc-out-awaiting_response" data-lc-outcome="awaiting_response"><i class="lc-dot"></i>Awaiting Response</button>
-<button type="button" class="lc-out lc-out-under_negotiation" data-lc-outcome="under_negotiation"><i class="lc-dot"></i>Under Negotiation</button>
-<button type="button" class="lc-out lc-out-on_hold" data-lc-outcome="on_hold"><i class="lc-dot"></i>On Hold</button>
 </div>
 <label class="lc-note">Note (optional)<input type="text" name="note" maxlength="400" placeholder="e.g. Asked for brochure"></label>
 </section>
-</form>
-{{ start_form('lead_followup', 'lc-form') }}<input type="hidden" name="id" value="{{ lead['id'] }}">
 <section class="card lc-card">
 <div class="lc-card-head"><h3>NEXT ACTION SCHEDULER</h3></div>
 <div class="lc-when">
@@ -43,9 +35,8 @@
 </div>
 <div class="lc-chips"><button type="button" data-lc-days="1">Tomorrow</button><button type="button" data-lc-days="2">In 2 Days</button><button type="button" data-lc-days="7">Next Week</button></div>
 </section>
-<div class="lc-submit"><button type="submit" class="lc-log">Schedule Next Action</button></div>
+<div class="lc-submit"><button type="submit" class="lc-log">Log Follow-Up</button></div>
 </form>
-<dialog class="qt-dialog lead-dup-dialog" id="lc-confirm" aria-labelledby="lc-confirm-title"><div class="qt-dialog-form"><h3 id="lc-confirm-title">Save status?</h3><p class="qt-dialog-note" data-lc-confirm-text>Do you want to save status?</p><div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-lc-no>No</button><button type="button" class="qt-btn-primary" data-lc-yes>Yes</button></div></div></dialog>
 </div>
 
 <aside class="lc-side">

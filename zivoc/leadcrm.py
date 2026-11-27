@@ -13,12 +13,6 @@ OUTCOMES = {
     'busy': 'Busy / Call Back',
     'no_answer': 'No Answer',
     'not_interested': 'Not Interested',
-    'hot_lead': 'Hot Lead',
-    'followup_required': 'Follow-up Required',
-    'lost': 'Lost',
-    'awaiting_response': 'Awaiting Response',
-    'under_negotiation': 'Under Negotiation',
-    'on_hold': 'On Hold',
 }
 TOUCH_KINDS = {'call': 'Call initiated', 'whatsapp': 'WhatsApp opened', 'email': 'Email opened'}
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
@@ -84,7 +78,7 @@ def _followup(u):
     lead = owner('leads', to_int(val('id')), u)
     outcome = val('outcome', 20)
     if outcome and outcome not in OUTCOMES:
-        raise AppError('Choose a valid status.')
+        raise AppError('Choose a valid call outcome.')
     note = val('note', 400)
     day = val('next_date', 10)
     clock = val('next_time', 5)
@@ -95,10 +89,10 @@ def _followup(u):
         except ValueError:
             raise AppError('Enter a valid follow-up date and time.')
     if not outcome and not due and not note:
-        raise AppError('Select a status or schedule the next action.')
+        raise AppError('Select a call outcome or schedule the next action.')
     db.begin()
     if outcome:
-        log_activity(lead['id'], u, 'call', 'Status - ' + OUTCOMES[outcome], note)
+        log_activity(lead['id'], u, 'call', 'Call - ' + OUTCOMES[outcome], note)
     elif note:
         log_activity(lead['id'], u, 'note', 'Note added', note)
     if due:
