@@ -74,7 +74,7 @@ def _customer(name, group=None):
         'limit_page_length': 1,
     }).get('data') or []
     if found and found[0].get('name'):
-        if group and found[0].get('customer_group') != group:
+        if group and found[0].get('customer_group') != group and (found[0].get('customer_group') or '').strip().lower() != FRANCHISE_GROUP:
             _call('PUT', '/api/resource/Customer/' + found[0]['name'], json={'customer_group': group})
         return found[0]['name']
     payload = {'doctype': 'Customer', 'customer_name': name, 'customer_type': 'Individual'}
@@ -87,6 +87,24 @@ def _customer(name, group=None):
 
 
 GROUP_BY_ROLE = {'freelancer': 'freelancer-customer', 'salesman': 'on customer'}
+FRANCHISE_GROUP = 'is franchisy'
+
+
+def customer_groups(names):
+    names = sorted({str(n) for n in names if n})
+    if not names or not config.ERP_TOKEN or not config.ERP_BASE_URL:
+        return {}
+    try:
+        data = _call('GET', '/api/resource/Customer', params={
+            'filters': json.dumps([['customer_name', 'in', names]]), 'fields': json.dumps(['customer_name', 'customer_group']),
+            'limit_page_length': len(names) + 50}).get('data') or []
+    except AppError:
+        return {}
+    return {row['customer_name']: row.get('customer_group') or '' for row in data}
+
+
+def is_franchise_customer(name):
+    return (customer_groups([name]).get(name) or '').strip().lower() == FRANCHISE_GROUP
 
 
 def sales_order_payload(order, quote, rows, customer):

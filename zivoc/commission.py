@@ -55,7 +55,8 @@ def calculate(order):
     quantity = int(db.one('SELECT COALESCE(SUM(quantity),0) n FROM order_items WHERE order_id=%s', [order['id']])['n'])
     subtotal = float(quote['subtotal'])
     discount = float(quote['discount'])
-    result = {'quantity': quantity, 'subtotal': subtotal, 'discount': discount, 'eligible': bool(seller and seller['role'] == 'salesman'),
+    from .erporders import is_franchise_customer
+    result = {'quantity': quantity, 'subtotal': subtotal, 'discount': discount, 'eligible': bool(seller and seller['role'] == 'salesman' and not is_franchise_customer(order['customer'])),
               'rate': 0.0, 'gross': 0.0, 'amount': 0.0, 'scheme': None}
     if result['eligible']:
         scheme = effective_scheme(seller['id'])

@@ -254,7 +254,10 @@ def ctx_orders(u, all_access):
     parties = [r['customer'] for r in db.rows("SELECT DISTINCT o.customer FROM orders o WHERE " + scope_clause + " AND o.customer IS NOT NULL AND o.customer<>'' AND o.id NOT IN (SELECT order_id FROM wf_quotations WHERE converted_at IS NULL) ORDER BY o.customer LIMIT 1000")]
     assignees = db.rows("SELECT id,name,role FROM users WHERE active=1 AND role IN ('salesman','freelancer','fabricator','admin') ORDER BY name") if admin else []
     keys = list(STAGES.keys())
+    from .erporders import FRANCHISE_GROUP, customer_groups
+    groups = customer_groups([r['customer'] for r in orders])
     for row in orders:
+        row['franchise'] = (groups.get(row['customer']) or '').strip().lower() == FRANCHISE_GROUP
 
         index = keys.index(row['stage']) if row['stage'] in keys else 0
         row['progress'] = int(round((index + 1) * 100 / len(keys)))
