@@ -7,6 +7,7 @@ from .helpers import owner, privileged, required, salesman, to_int, val
 from .workflow import wf_date
 
 LEAD_STAGES = ('Lead', 'Oppurtunity', 'Oppurtunity 50%', 'Oppurtunity 75%', 'Oppurtunity 90%', 'Quotation', 'Do not Contact', 'Lost Quotation')
+FOLLOW_STATUSES = ('Hot Lead', 'Follow-up Required', 'Lost', 'Awaiting Response', 'Under Negotiation', 'On Hold')
 LEAD_TYPES = ('new', 'existing', 'franchise')
 LEAD_LIMITS = ('100', '250', '500', '1000', 'All')
 
@@ -159,9 +160,9 @@ def lead_listing(args, u):
     else:
         customer = ''
     raw = args.getlist('status') if hasattr(args, 'getlist') else [args.get('status', '')]
-    stage = [item for item in LEAD_STAGES if item in raw]
+    stage = [item for item in FOLLOW_STATUSES if item in raw]
     if stage:
-        where.append('l.stage IN (%s)' % ','.join(['%s'] * len(stage)))
+        where.append('l.follow_status IN (%s)' % ','.join(['%s'] * len(stage)))
         params.extend(stage)
     search = args.get('search', '').strip()[:100]
     if search:
@@ -184,5 +185,5 @@ def lead_listing(args, u):
     return {
         'leads': rows, 'f_from': date_from, 'f_to': date_to, 'f_customer': customer, 'f_status': stage, 'f_search': search, 'f_limit': limit, 'l_tab': tab,
         'l_count': count, 'l_page': page_no, 'l_pages': pages, 'l_offset': offset, 'l_keep': keep, 'l_query': urlencode(dict(keep, limit=limit), doseq=True),
-        'l_range': bool(date_from or date_to), 'LEAD_STAGES': LEAD_STAGES, 'LEAD_LIMITS': LEAD_LIMITS,
+        'l_range': bool(date_from or date_to), 'LEAD_STAGES': LEAD_STAGES, 'FOLLOW_STATUSES': FOLLOW_STATUSES, 'LEAD_LIMITS': LEAD_LIMITS,
     }

@@ -4,6 +4,7 @@
 <div class="lc-main">
 <section class="card lc-hero">
 <span class="ol-stage ld-stage lc-stage s-{{ lead['stage']|lower|replace(' ', '-')|replace('%', '') }}">{{ lead['stage'] }}</span>
+{% set fs_list = ['Hot Lead', 'Follow-up Required', 'Lost', 'Awaiting Response', 'Under Negotiation', 'On Hold'] %}{% if lead['follow_status'] in fs_list %}<span class="lc-fs lc-st-{{ fs_list.index(lead['follow_status']) + 1 }}"><i class="lc-dot"></i>{{ lead['follow_status'] }}</span>{% endif %}
 <h2>{{ lead['name'] }}</h2>
 <p class="lc-phone">{{ lead['phone'] }}</p>
 <small class="lc-no">{{ lead['number'] }}</small>
@@ -16,9 +17,18 @@
 {% if lead['email'] %}<button type="button" class="lc-link" data-lc-email-toggle>Change email · {{ lead['email'] }}</button>{% endif %}
 </section>
 
+{{ start_form('lead_status', 'lc-form lc-status-form') }}<input type="hidden" name="id" value="{{ lead['id'] }}"><input type="hidden" name="status" value="" data-lc-status-input>
+<section class="card lc-card">
+<div class="lc-card-head"><h3>Follow up status</h3></div>
+<div class="lc-outcomes">{% for st in fs_list %}
+<button type="button" class="lc-out lc-st-{{ loop.index }}{{ ' on' if lead['follow_status'] == st else '' }}" data-lc-status="{{ st }}"><i class="lc-dot"></i>{{ st }}</button>{% endfor %}
+</div>
+</section>
+</form>
+<dialog class="qt-dialog lead-dup-dialog" id="lc-confirm" aria-labelledby="lc-confirm-title"><div class="qt-dialog-form"><h3 id="lc-confirm-title">Save status?</h3><p class="qt-dialog-note" data-lc-confirm-text>Do you want to save status?</p><div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-lc-no>No</button><button type="button" class="qt-btn-primary" data-lc-yes>Yes</button></div></div></dialog>
 {{ start_form('lead_followup', 'lc-form') }}<input type="hidden" name="id" value="{{ lead['id'] }}"><input type="hidden" name="outcome" value="" data-lc-outcome-input>
 <section class="card lc-card">
-<div class="lc-card-head"><h3>CALL OUTCOME LOGGER</h3><span class="lc-card-tag">{{ lead['stage'] }}</span></div>
+<div class="lc-card-head"><h3>Follow up logger</h3><span class="lc-card-tag">{{ lead['stage'] }}</span></div>
 <div class="lc-outcomes">
 <button type="button" class="lc-out lc-out-connected" data-lc-outcome="connected"><i class="lc-dot"></i>Connected</button>
 <button type="button" class="lc-out lc-out-busy" data-lc-outcome="busy"><i class="lc-dot"></i>Busy / Call Back</button>

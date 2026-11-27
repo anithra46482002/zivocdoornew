@@ -24,6 +24,8 @@ def ensure():
          'KEY lead_id (lead_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')
     if not db.one("SHOW COLUMNS FROM leads LIKE 'email'"):
         db.q('ALTER TABLE leads ADD COLUMN email VARCHAR(190) NULL')
+    if not db.one("SHOW COLUMNS FROM leads LIKE 'follow_status'"):
+        db.q('ALTER TABLE leads ADD COLUMN follow_status VARCHAR(30) NULL')
 
 
 def log_activity(lead_id, u, kind, title, detail=''):
@@ -104,6 +106,17 @@ def _followup(u):
     db.commit()
 
 
+def _status(u):
+    from .leads import FOLLOW_STATUSES
+    lead = owner('leads', to_int(val('id')), u)
+    status = val('status', 30)
+    if status not in FOLLOW_STATUSES:
+        raise AppError('Choose a valid follow up status.')
+    db.begin()
+    db.q('UPDATE leads SET follow_status=%s WHERE id=%s', [status, lead['id']])
+    db.commit()
+
+
 def _email(u):
     lead = owner('leads', to_int(val('id')), u)
     email = val('email', 190)
@@ -115,6 +128,9 @@ def _email(u):
 def lead_action(action, u):
     if action == 'lead_followup':
         _followup(u)
+        return True
+    if action == 'lead_status':
+        _status(u)
         return True
     if action == 'lead_email':
         _email(u)

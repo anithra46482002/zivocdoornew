@@ -263,6 +263,21 @@ document.addEventListener('change',event=>{
   if(on)b.classList.add('on');
   input.value=on?b.dataset.lcOutcome:'';
  }));
+ const sIn=root.querySelector('[data-lc-status-input]');
+ const sBtns=root.querySelectorAll('[data-lc-status]');
+ const dlg=document.getElementById('lc-confirm');
+ if(sIn&&dlg)sBtns.forEach(b=>b.addEventListener('click',()=>{
+  const prev=root.querySelector('[data-lc-status].on');
+  const reset=()=>{sBtns.forEach(x=>x.classList.remove('on'));if(prev)prev.classList.add('on');sIn.value='';};
+  sBtns.forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  sIn.value=b.dataset.lcStatus;
+  dlg.querySelector('[data-lc-confirm-text]').textContent='Do you want to save status "'+b.dataset.lcStatus+'"?';
+  dlg.showModal();
+  dlg.querySelector('[data-lc-yes]').onclick=()=>{dlg.close();sIn.form.submit();};
+  dlg.querySelector('[data-lc-no]').onclick=()=>{dlg.close();reset();};
+  dlg.oncancel=reset;
+ }));
  const date=root.querySelector('[data-lc-date]');
  const chips=root.querySelectorAll('[data-lc-days]');
  chips.forEach(c=>c.addEventListener('click',()=>{
