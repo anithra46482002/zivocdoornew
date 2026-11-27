@@ -28,7 +28,7 @@ def approval_items(u):
         items.append({'type': 'invoice', 'id': int(r['id']), 'title': 'Sales invoice approval',
                       'subject': str(r['invoice_no']) + ' · ' + str(r['customer'] or '-'),
                       'meta': 'Order ' + order_label(r['oid']) + ' · ' + _money(r['grand_total']),
-                      'by': r['requester'] or '', 'at': _stamp(r['created_at']), 'sort': str(r['created_at'] or ''),
+                      'by': r['requester'] or '', 'at': _stamp(r['created_at']), 'sort': str(r['created_at'] or ''), 'url': '?page=sales_invoice&id=' + str(int(r['id'])),
                       'confirm': 'Approve invoice ' + str(r['invoice_no']) + ' and push it to ERPNext?'})
     if u['role'] == 'admin':
         for r in db.rows(
@@ -37,7 +37,7 @@ def approval_items(u):
             items.append({'type': 'order', 'id': int(r['id']), 'title': 'Convert to order approval',
                           'subject': order_label(r['id']) + ' · ' + str(r['customer'] or '-'),
                           'meta': _money(r['total']),
-                          'by': r['requester'] or '', 'at': _stamp(r['created_at']), 'sort': str(r['created_at'] or ''),
+                          'by': r['requester'] or '', 'at': _stamp(r['created_at']), 'sort': str(r['created_at'] or ''), 'url': '?page=quotation_create&id=' + str(int(r['id'])) + '&view=order',
                           'confirm': 'Approve order ' + order_label(r['id']) + '?'})
     if u['role'] == 'finance':
         for r in db.rows(
@@ -46,7 +46,7 @@ def approval_items(u):
             items.append({'type': 'receipt', 'id': int(r['id']), 'title': 'Receipt approval',
                           'subject': 'Order ' + order_label(r['order_id']) + ' · ' + str(r['customer'] or '-'),
                           'meta': str(r['req_method'] or '') + ' · ' + _money(r['req_amount']),
-                          'by': r['requester'] or '', 'at': _stamp(r['requested_at']), 'sort': str(r['requested_at'] or ''),
+                          'by': r['requester'] or '', 'at': _stamp(r['requested_at']), 'sort': str(r['requested_at'] or ''), 'url': '?page=quotation_create&id=' + str(int(r['order_id'])) + '&view=order',
                           'confirm': 'Approve receipt of ' + _money(r['req_amount']) + ' for order ' + order_label(r['order_id']) + '?'})
     items.sort(key=lambda x: x['sort'], reverse=True)
     return items

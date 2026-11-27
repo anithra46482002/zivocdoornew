@@ -137,7 +137,7 @@ function render(){
  const n=items.length;
  badge.textContent=n>99?'99+':String(n);badge.hidden=n<1;
  total.textContent=n?n+' pending':'';
- list.innerHTML=n?items.map((it,i)=>'<div class="apv-item"><div class="apv-body"><span class="apv-kind">'+esc(it.title)+'</span><strong>'+esc(it.subject)+'</strong><span class="muted">'+esc(it.meta)+'</span><span class="muted">'+(it.by?'By '+esc(it.by)+' · ':'')+esc(it.at)+'</span></div><button type="button" class="qt-btn-primary apv-ok" data-apv-i="'+i+'">Approve</button></div>').join(''):'<p class="apv-empty muted">No pending approvals.</p>';
+ list.innerHTML=n?items.map((it,i)=>'<div class="apv-item"><div class="apv-body"><span class="apv-kind">'+esc(it.title)+'</span><strong>'+esc(it.subject)+'</strong><span class="muted">'+esc(it.meta)+'</span><span class="muted">'+(it.by?'By '+esc(it.by)+' · ':'')+esc(it.at)+'</span></div><button type="button" class="qt-btn-primary apv-ok" data-apv-i="'+i+'">Approve</button><a class="apv-view" href="'+esc(it.url)+'">View</a></div>').join(''):'<p class="apv-empty muted">No pending approvals.</p>';
 }
 async function load(){
  try{
