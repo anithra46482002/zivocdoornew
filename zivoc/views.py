@@ -816,10 +816,8 @@ def build_context(u, page):
                         ('1=1' if all_access else 'r.salesman_id=%d' % int(u['id'])) + ' ORDER BY r.due_at LIMIT 100')
     stamp = now().strftime('%Y-%m-%d %H:%M:%S')
     due = len([r for r in reminders if str(r['due_at']) <= stamp])
-    unread = reminders_unread(u)
-    if page == 'reminders':
-        db.q('UPDATE users SET reminders_seen_at=%s WHERE id=%s', [stamp, u['id']])
-        unread = 0
+    from .approvals import approval_count
+    unread = approval_count(u)
     ctx = {'u': u, 'page': page, 'all_access': all_access, 'reminders': reminders, 'due': due, 'unread': unread}
     if page == 'home':
         ctx.update(ctx_home(u, all_access, reminders))
@@ -1300,6 +1298,9 @@ def register(app):
     app.add_url_rule('/api.php', 'api_import_php', api_import, methods=['GET', 'POST'])
     app.add_url_rule('/reminders', 'reminders_json', reminders_json)
     app.add_url_rule('/reminders-unread', 'reminders_unread_json', reminders_unread_json)
+    from .approvals import approvals_act, approvals_json
+    app.add_url_rule('/approvals', 'approvals_json', approvals_json)
+    app.add_url_rule('/approvals-act', 'approvals_act', approvals_act, methods=['POST'])
     app.add_url_rule('/lead-phone-check', 'lead_phone_check', lead_phone_check)
     from .leadcrm import lead_touch
     app.add_url_rule('/lead-touch', 'lead_touch', lead_touch, methods=['POST'])

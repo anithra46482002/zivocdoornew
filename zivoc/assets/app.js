@@ -125,17 +125,52 @@ document.addEventListener('change',e=>{
 })();
 
 (()=>{
-const badge=document.querySelector('[data-notif-count]');
-if(!badge||new URLSearchParams(location.search).get('page')==='reminders')return;
-async function refresh(){
+const root=document.querySelector('[data-apv]');
+if(!root)return;
+const btn=root.querySelector('[data-apv-btn]'),pop=root.querySelector('[data-apv-pop]'),list=root.querySelector('[data-apv-list]'),badge=root.querySelector('[data-apv-count]'),total=root.querySelector('[data-apv-total]');
+const dlg=root.querySelector('[data-apv-dialog]'),msg=root.querySelector('[data-apv-msg]'),err=root.querySelector('[data-apv-error]'),ok=root.querySelector('[data-apv-confirm]');
+const refreshPages=['sales_invoices','sales_invoice','order_receipts','orders','order','quotations','quotation_create'];
+let items=[],pending=null,busy=false;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function closePop(){pop.hidden=true;btn.setAttribute('aria-expanded','false');}
+function render(){
+ const n=items.length;
+ badge.textContent=n>99?'99+':String(n);badge.hidden=n<1;
+ total.textContent=n?n+' pending':'';
+ list.innerHTML=n?items.map((it,i)=>'<div class="apv-item"><div class="apv-body"><span class="apv-kind">'+esc(it.title)+'</span><strong>'+esc(it.subject)+'</strong><span class="muted">'+esc(it.meta)+'</span><span class="muted">'+(it.by?'By '+esc(it.by)+' · ':'')+esc(it.at)+'</span></div><button type="button" class="qt-btn-primary apv-ok" data-apv-i="'+i+'">Approve</button></div>').join(''):'<p class="apv-empty muted">No pending approvals.</p>';
+}
+async function load(){
  try{
-  const r=await fetch('/reminders-unread',{headers:{Accept:'application/json'},credentials:'same-origin'});
+  const r=await fetch('/approvals',{headers:{Accept:'application/json'},credentials:'same-origin'});
   if(!r.ok)return;
-  const n=(await r.json()).count||0;
-  badge.textContent=n>99?'99+':String(n);badge.hidden=n<1;
+  items=(await r.json()).items||[];render();
  }catch(e){}
 }
-setInterval(refresh,60000);
+btn.addEventListener('click',e=>{e.stopPropagation();if(pop.hidden){pop.hidden=false;btn.setAttribute('aria-expanded','true');load();}else closePop();});
+document.addEventListener('click',e=>{if(!root.contains(e.target)&&!pop.hidden)closePop();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.open&&!pop.hidden)closePop();});
+list.addEventListener('click',e=>{
+ const b=e.target.closest('[data-apv-i]');if(!b)return;
+ pending=items[+b.dataset.apvI];if(!pending)return;
+ msg.textContent=pending.confirm;err.hidden=true;ok.disabled=false;ok.textContent='Approve';
+ dlg.showModal();
+});
+dlg.querySelectorAll('[data-apv-cancel]').forEach(b=>b.addEventListener('click',()=>{if(!busy)dlg.close();}));
+dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ok.addEventListener('click',async()=>{
+ if(!pending||busy)return;
+ busy=true;ok.disabled=true;ok.textContent='Approving...';err.hidden=true;
+ try{
+  const r=await fetch('/approvals-act',{method:'POST',body:new URLSearchParams({csrf:root.dataset.csrf,type:pending.type,id:pending.id}),headers:{Accept:'application/json'},credentials:'same-origin'});
+  const d=await r.json().catch(()=>({}));
+  if(r.ok&&d.ok){
+   items=d.items||[];render();dlg.close();pending=null;
+   if(refreshPages.includes(new URLSearchParams(location.search).get('page')||'home'))location.reload();
+  }else{err.textContent=d.error||'Could not approve.';err.hidden=false;ok.disabled=false;ok.textContent='Approve';load();}
+ }catch(e){err.textContent='Network error. Try again.';err.hidden=false;ok.disabled=false;ok.textContent='Approve';}
+ busy=false;
+});
+setInterval(()=>{if(!document.hidden&&!busy)load();},30000);
 })();
 
 (function(){
