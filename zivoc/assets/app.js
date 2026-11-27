@@ -258,10 +258,17 @@ document.addEventListener('change',event=>{
  const input=root.querySelector('[data-lc-outcome-input]');
  const btns=root.querySelectorAll('[data-lc-outcome]');
  btns.forEach(b=>b.addEventListener('click',()=>{
-  const on=!b.classList.contains('on');
-  btns.forEach(x=>x.classList.remove('on'));
-  if(on)b.classList.add('on');
-  input.value=on?b.dataset.lcOutcome:'';
+  const dlg=document.getElementById('lc-confirm');
+  const form=input.form;
+  const reset=()=>{btns.forEach(x=>x.classList.remove('on'));input.value='';};
+  reset();
+  b.classList.add('on');
+  input.value=b.dataset.lcOutcome;
+  dlg.querySelector('[data-lc-confirm-text]').textContent='Do you want to save status "'+b.textContent.trim()+'"?';
+  dlg.showModal();
+  dlg.querySelector('[data-lc-yes]').onclick=()=>{dlg.close();form.submit();};
+  dlg.querySelector('[data-lc-no]').onclick=()=>{dlg.close();reset();};
+  dlg.oncancel=reset;
  }));
  const date=root.querySelector('[data-lc-date]');
  const chips=root.querySelectorAll('[data-lc-days]');
