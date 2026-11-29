@@ -148,6 +148,7 @@ def party_filter(page, keep, f_from, f_to, selected, options):
     hidden = Markup('').join(Markup('<input type="hidden" name="%s" value="%s">') % (key, item) for key, value in [('page', page)] + list(base.items()) for item in (value if isinstance(value, (list, tuple)) else [value]))
     items = Markup('').join(Markup('<li><button type="button" class="pf-item%s" data-pf-v="%s">%s</button></li>') % (' on' if name == selected else '', name, name) for name in (options or []))
     clear = Markup('<a class="pf-clear" href="%s">Clear</a>') % ('?' + urlencode(dict(base, page=page), doseq=True)) if selected else Markup('')
+    label = {'salesman': 'Salesman', 'freelancer': 'Freelancer'}.get((keep or {}).get('role') or '', 'All Parties')
     return Markup(
         '<div class="pf" data-pf><button type="button" class="pf-btn%s" data-pf-toggle aria-haspopup="listbox" aria-expanded="false" title="Filter by party">'
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>'
@@ -156,7 +157,7 @@ def party_filter(page, keep, f_from, f_to, selected, options):
         '<label class="pf-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
         '<input type="text" name="party" value="%s" placeholder="Search party" maxlength="100" autocomplete="off" data-pf-input></label>'
         '<ul class="pf-list" role="listbox" data-pf-list>%s</ul><p class="pf-empty" data-pf-empty hidden>No matching party. Press Enter to search.</p>%s</form></div>'
-    ) % (' on' if selected else '', selected or 'All Parties', hidden, selected or '', items, clear)
+    ) % (' on' if selected else '', selected or label, hidden, selected or '', items, clear)
 
 
 def register(app):
