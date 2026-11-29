@@ -344,6 +344,13 @@ def superadmin_ensure():
     db.q("UPDATE users SET role='superadmin' WHERE email='admin@zivoc.invalid' AND role='admin'")
 
 
+def pwd_ensure():
+    if not db.one("SHOW COLUMNS FROM users LIKE 'must_change_password'"):
+        db.q('ALTER TABLE users ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0')
+    if not db.one("SHOW COLUMNS FROM login_attempts LIKE 'login'"):
+        db.q('ALTER TABLE login_attempts ADD COLUMN login VARCHAR(190) NULL, ADD KEY login_attempt (login, attempted_at)')
+
+
 def ensure_all():
 
     if _ready['done']:
@@ -375,6 +382,7 @@ def ensure_all():
         receipt_ensure()
         permission_ensure()
         superadmin_ensure()
+        pwd_ensure()
         erp_order_ensure()
         erp_sales_ensure()
         sales_orders_ensure()

@@ -1,5 +1,6 @@
 import json
 import re
+import secrets
 import threading
 import time
 from urllib.parse import quote
@@ -11,7 +12,6 @@ from . import avatars
 from .core import AppError, hash_password
 
 
-DEFAULT_PASSWORD = 'Apple@123'
 ROLE_MAP = {'salesman': 'salesman', 'freelancer': 'freelancer', 'fabricator': 'fabricator', 'dsh-finance': 'finance', 'dsh-hr': 'hr', 'dsh-admin': 'admin'}
 EMPLOYMENT_TYPE_BY_ROLE = {'salesman': 'Salesman', 'freelancer': 'Freelancer', 'fabricator': 'Fabricator', 'finance': 'DSH-Finance', 'hr': 'DSH-HR', 'admin': 'DSH-Admin'}
 ROLE_CHOICES = [('salesman', 'Salesman'), ('freelancer', 'Freelancer'), ('fabricator', 'Fabricator'), ('finance', 'Finance'), ('hr', 'HR'), ('admin', 'Admin')]
@@ -64,7 +64,6 @@ def sync_team(force=True):
             return {'added': 0, 'updated': 0, 'error': error}
         added = updated = 0
         seen = {str(item.get('name') or '').strip()[:60] for item in employees}
-        default_hash = None
         for item in employees:
             role = ROLE_MAP.get(str(item.get('employment_type') or '').strip().lower())
             code = str(item.get('name') or '').strip()[:60]
@@ -87,10 +86,9 @@ def sync_team(force=True):
                 updated += 1
                 _sync_avatar(code, item)
             else:
-                if default_hash is None:
-                    default_hash = hash_password(DEFAULT_PASSWORD)
-                db.q('INSERT INTO users(name,username,email,password,role,monthly_target,commission_rate,active,employee_id) VALUES (%s,%s,%s,%s,%s,0,0,%s,%s)',
-                     [name, username, email, default_hash, role, active, code])
+                temp_hash = hash_password(secrets.token_urlsafe(18))
+                db.q('INSERT INTO users(name,username,email,password,role,monthly_target,commission_rate,active,employee_id,must_change_password) VALUES (%s,%s,%s,%s,%s,0,0,%s,%s,1)',
+                     [name, username, email, temp_hash, role, active, code])
                 added += 1
                 _sync_avatar(code, item)
         if seen:

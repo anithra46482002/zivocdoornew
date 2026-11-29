@@ -43,18 +43,21 @@ def client_ip():
 
 
 def _login():
+    from . import schema
+    schema.ensure_all()
     ip = client_ip()
-    if int(db.one('SELECT COUNT(*) n FROM login_attempts WHERE ip=%s AND attempted_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)', [ip])['n']) >= 10:
-        raise AppError('Too many attempts. Try again in 15 minutes.')
-    db.q('INSERT INTO login_attempts(ip) VALUES (%s)', [ip])
     login = required('login', 190)
+    key = login.lower()[:190]
+    if int(db.one('SELECT COUNT(*) n FROM login_attempts WHERE (ip=%s OR login=%s) AND attempted_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)', [ip, key])['n']) >= 10:
+        raise AppError('Too many attempts. Try again in 15 minutes.')
+    db.q('INSERT INTO login_attempts(ip,login) VALUES (%s,%s)', [ip, key])
     account = db.one('SELECT * FROM users WHERE (username=%s OR email=%s) AND active=1', [login, login])
     if not account:
         sync_team(force=False)
         account = db.one('SELECT * FROM users WHERE (username=%s OR email=%s) AND active=1', [login, login])
     if not account or not verify_password(val('password'), account['password']):
         raise AppError('Username / email or password is incorrect.')
-    db.q('DELETE FROM login_attempts WHERE ip=%s', [ip])
+    db.q('DELETE FROM login_attempts WHERE ip=%s OR login=%s', [ip, key])
     session.regenerate()
     session['uid'] = account['id']
     session['csrf'] = random_hex(32)
@@ -383,8 +386,20 @@ def _password(u):
     new = required('password')
     if utf8_len(new) < 12:
         raise AppError('Use at least 12 characters.')
-    db.q('UPDATE users SET password=%s WHERE id=%s', [hash_password(new), u['id']])
+    db.q('UPDATE users SET password=%s,must_change_password=0 WHERE id=%s', [hash_password(new), u['id']])
     session.regenerate()
+
+
+def _password_reset(u):
+    if u['role'] != 'admin':
+        raise AppError('Administrator access required.')
+    user_id = to_int(val('id'))
+    record = db.one('SELECT id,name,role FROM users WHERE id=%s', [user_id])
+    if not record or int(record['id']) == int(u['id']):
+        raise AppError('Team member unavailable.')
+    temp = secrets.token_urlsafe(9)
+    db.q('UPDATE users SET password=%s,must_change_password=1 WHERE id=%s', [hash_password(temp), user_id])
+    session['flash'] = 'Temporary password for %s: %s (shown once; they must change it at next login).' % (record['name'], temp)
 
 
 def _attendance(u):
@@ -439,6 +454,7 @@ SIMPLE_ACTIONS = {
     'commission_scheme_delete': _commission_scheme_delete,
     'commission_assign': _commission_assign,
     'password': _password,
+    'user_password_reset': _password_reset,
     'attendance': _attendance,
 }
 
@@ -479,6 +495,8 @@ def _dispatch(action, u):
         _login()
     if not u:
         raise AppError('Please sign in.')
+    if u.get('must_change_password') and action not in ('password', 'logout'):
+        raise AppError('Set a new password before continuing.')
     if u['role'] == 'freelancer' and action in ('attendance', 'leave_request', 'workdays'):
         raise AppError('Attendance is not available for freelancers.')
     if deletion_action(action, u) or qt_action(action, u) or dh_action(action, u) or stock_action(action, u) or wf_action(action, u) or hr_action(action, u) or delivery_action(action, u) or vehicle_action(action, u) or receipt_action(action, u) or invoice_action(action, u) or permission_action(action, u) or payables_action(action, u) or lead_action(action, u):
@@ -506,7 +524,8 @@ def handle_post():
         _dispatch(action, user())
         if action in SAVE_FORM_ACTIONS:
             session.pop('save_form', None)
-        session['flash'] = 'Saved successfully.'
+        if 'flash' not in session:
+            session['flash'] = 'Saved successfully.'
     except Redirect:
         raise
     except Exception as exc:

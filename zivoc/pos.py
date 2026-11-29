@@ -1,9 +1,12 @@
 import json
 import re
+import secrets
 
 import requests
 
 from . import config, db
+from .core import hash_password
+from .team import ROLE_MAP
 
 
 def _connection():
@@ -15,8 +18,8 @@ def _connection():
 def sync_employees():
     token = config.POS_ERP_TOKEN or config.ERP_TOKEN
     default_password = config.POS_DEFAULT_PASSWORD_HASH
-    if not token or not default_password:
-        return {'success': False, 'message': 'ERPNext token and default password hash must be configured'}, 500
+    if not token or (config.POS_DB_NAME and not default_password):
+        return {'success': False, 'message': 'ERPNext token must be configured, and a default password hash when a separate POS database is used'}, 500
     fields = ['name', 'employee_name', 'status', 'department', 'employment_type', 'designation', 'cell_number', 'prefered_email']
     try:
         response = requests.get(
@@ -36,6 +39,9 @@ def sync_employees():
     if not isinstance(data, dict) or not isinstance(data.get('data'), list):
         return {'success': False, 'message': 'Employee data not found in ERPNext response'}, 500
     connection, owned = _connection()
+    if not owned:
+        from . import schema
+        schema.ensure_all()
     inserted = updated = skipped = 0
     errors = []
     processed = []
@@ -47,6 +53,12 @@ def sync_employees():
             employment = str(employee.get('employment_type') or '').strip()
             role = employment.lower() if employment else 'employee'
             status = str(employee.get('status') or '').strip()
+            if not owned:
+                role = ROLE_MAP.get(role)
+                if not role:
+                    skipped += 1
+                    errors.append({'employee': name, 'employment_type': employment, 'role': employment.lower(), 'reason': 'Employment type has no matching role'})
+                    continue
             if mobile == '':
                 skipped += 1
                 errors.append({'employee': name, 'employment_type': employment, 'role': role, 'reason': 'Mobile number is empty'})
@@ -67,13 +79,20 @@ def sync_employees():
                     cursor.execute('SELECT id FROM users WHERE username=%s LIMIT 1', (mobile,))
                     exists = cursor.fetchone() is not None
                     if exists:
-                        cursor.execute('UPDATE users SET name=%s,email=%s,password=%s,role=%s,active=%s WHERE username=%s',
-                                       (name, email, default_password, role, active, mobile))
+                        if owned:
+                            cursor.execute('UPDATE users SET name=%s,email=%s,role=%s,active=%s WHERE username=%s', (name, email, role, active, mobile))
+                        else:
+                            cursor.execute("UPDATE users SET name=%s,email=%s,role=IF(role='superadmin','superadmin',%s),active=%s WHERE username=%s", (name, email, role, active, mobile))
                         updated += 1
-                    else:
+                    elif owned:
                         cursor.execute(
                             'INSERT INTO users(name,username,email,password,role,monthly_target,commission_rate,active) VALUES (%s,%s,%s,%s,%s,0.00,0.00,%s)',
                             (name, mobile, email, default_password, role, active))
+                        inserted += 1
+                    else:
+                        cursor.execute(
+                            'INSERT INTO users(name,username,email,password,role,monthly_target,commission_rate,active,must_change_password) VALUES (%s,%s,%s,%s,%s,0.00,0.00,%s,1)',
+                            (name, mobile, email, hash_password(secrets.token_urlsafe(18)), role, active))
                         inserted += 1
                 processed.append({'name': name, 'username': mobile, 'email': email, 'employment_type': employment, 'role': role, 'active': active,
                                   'action': 'updated' if exists else 'inserted'})

@@ -68,10 +68,15 @@ class FileSessionInterface(SessionInterface):
         if not session and session.is_new:
             return
         if session.modified or session.is_new:
-            config.SESSION_DIR.mkdir(parents=True, exist_ok=True)
+            config.SESSION_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+            try:
+                os.chmod(config.SESSION_DIR, 0o700)
+            except OSError:
+                pass
             path = self._path(session.sid)
             temporary = path.with_name(path.name + '.tmp')
-            with open(temporary, 'w', encoding='utf-8') as handle:
+            descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
                 json.dump(dict(session), handle, default=str)
             os.replace(temporary, path)
             if session.old_sid:

@@ -977,6 +977,10 @@ def index():
         page = 'home'
     if u['role'] == 'hr' and page not in HR_PAGES:
         page = 'team'
+    if u.get('must_change_password'):
+        page = 'profile'
+        if not any(k == 'error' for k, _ in notices):
+            notices.append(('error', 'Set a new password to continue.'))
     ctx = build_context(u, page)
     ctx['notices'] = notices
     ctx['nav'] = sidebar(u)
@@ -1252,6 +1256,7 @@ def install():
     complete = lock.is_file()
     error = ''
     reset_done = False
+    admin_password = ''
     if request.method == 'POST':
         try:
             if not hash_equals(csrf_token(), request.form.get('csrf', '')):
@@ -1261,15 +1266,17 @@ def install():
             if 'reset_admin' in request.form:
                 if not db.one("SHOW COLUMNS FROM users LIKE 'username'"):
                     db.q('ALTER TABLE users ADD COLUMN username VARCHAR(80) NULL UNIQUE AFTER name')
-                hashed = hash_password('Apple@123')
+                admin_password = secrets.token_urlsafe(12)
+                schema.pwd_ensure()
+                hashed = hash_password(admin_password)
                 admin = db.one("SELECT id FROM users WHERE username='admin' LIMIT 1")
                 if admin:
-                    db.q("UPDATE users SET password=%s, role=IF(role='superadmin','superadmin','admin'), active=1 WHERE id=%s", [hashed, admin['id']])
+                    db.q("UPDATE users SET password=%s, role=IF(role='superadmin','superadmin','admin'), active=1, must_change_password=1 WHERE id=%s", [hashed, admin['id']])
                 else:
                     email = 'admin@zivoc.invalid'
                     if db.one('SELECT id FROM users WHERE email=%s', [email]):
                         email = 'admin-' + secrets.token_hex(8) + '@zivoc.invalid'
-                    db.q("INSERT INTO users(name,username,email,password,role,active) VALUES ('Administrator','admin',%s,%s,'admin',1)", [email, hashed])
+                    db.q("INSERT INTO users(name,username,email,password,role,active,must_change_password) VALUES ('Administrator','admin',%s,%s,'admin',1,1)", [email, hashed])
                 db.q('DELETE FROM login_attempts WHERE ip=%s', [actions.client_ip()])
                 reset_done = True
             elif not complete:
@@ -1279,6 +1286,7 @@ def install():
                 config.SESSION_DIR.mkdir(parents=True, exist_ok=True)
                 schema.apply_schema()
                 schema.ensure_role_schema()
+                schema.pwd_ensure()
                 if not db.one("SHOW COLUMNS FROM users LIKE 'username'"):
                     db.q('ALTER TABLE users ADD COLUMN username VARCHAR(80) NULL UNIQUE AFTER name')
                 existing = db.one('SELECT id,role FROM users WHERE username=%s', ['admin'])
@@ -1288,7 +1296,8 @@ def install():
                     email = 'admin@zivoc.invalid'
                     if db.one('SELECT id FROM users WHERE email=%s', [email]):
                         email = 'admin-' + secrets.token_hex(8) + '@zivoc.invalid'
-                    db.q("INSERT INTO users(name,username,email,password,role) VALUES ('Administrator','admin',%s,%s,'admin')", [email, hash_password('Apple@123')])
+                    admin_password = secrets.token_urlsafe(12)
+                    db.q("INSERT INTO users(name,username,email,password,role,must_change_password) VALUES ('Administrator','admin',%s,%s,'admin',1)", [email, hash_password(admin_password)])
                 lock.write_text(now().isoformat())
                 complete = True
         except AppError as exc:
@@ -1296,15 +1305,16 @@ def install():
         except db.MySQLError as exc:
             current_app.logger.error('Install failed: %r', exc)
             error = 'Database setup failed. Verify the selected database, permissions and server error log. Existing records have not been deleted; you can retry after fixing the cause.'
-    return render_template('install.html', complete=complete, error=error, reset_done=reset_done)
+    return render_template('install.html', complete=complete, error=error, reset_done=reset_done, admin_password=admin_password)
 
 
 def pos_sync():
     token = config.IMPORT_TOKEN or ''
     bearer = request.headers.get('Authorization', '')
     u = user()
-    allowed = (u and u['role'] == 'admin') or (len(token) >= 32 and hash_equals('Bearer ' + token, bearer))
-    if not allowed:
+    by_token = len(token) >= 32 and hash_equals('Bearer ' + token, bearer)
+    by_admin = bool(u) and u['role'] == 'admin' and request.method == 'POST' and hash_equals(csrf_token(), request.form.get('csrf', ''))
+    if not (by_token or by_admin):
         return Response(json.dumps({'success': False, 'message': 'Unauthorized'}), 401, mimetype='application/json')
     from .pos import sync_employees
     body, status = sync_employees()
