@@ -666,21 +666,25 @@ def _activity_ctx(edit):
 
     events = []
     created = quote.get('created_at') or quote.get('quote_date')
-    events.append(('doc', stamp(created), 'Quotation Created', created))
-    receipts = db.rows("SELECT generated_at,amount FROM order_receipts WHERE order_id=%s AND status='generated' ORDER BY generated_at,id", [oid])
+    events.append(('doc', stamp(created), 'Quotation Created', created, ''))
+    order_row = edit.get('order') or {}
+    if order_row.get('approval_status') == 'approved' and order_row.get('approved_at'):
+        approver = (db.one('SELECT name FROM users WHERE id=%s', [order_row.get('approved_by')]) or {}).get('name') or ''
+        events.append(('ok', stamp(order_row['approved_at']), 'Order Approved', order_row['approved_at'], approver))
+    receipts = db.rows("SELECT r.generated_at,r.amount,gu.name approver FROM order_receipts r LEFT JOIN users gu ON gu.id=r.generated_by WHERE r.order_id=%s AND r.status='generated' ORDER BY r.generated_at,r.id", [oid])
     for r in receipts:
-        events.append(('cash', stamp(r['generated_at']), 'Cash Receipt Generated', r['generated_at']))
+        events.append(('cash', stamp(r['generated_at']), 'Cash Receipt Generated', r['generated_at'], r['approver'] or ''))
     if quote.get('converted_at'):
-        events.append(('cart', stamp(quote['converted_at']), 'Converted to Order', quote['converted_at']))
+        events.append(('cart', stamp(quote['converted_at']), 'Converted to Order', quote['converted_at'], ''))
     com = db.one('SELECT created_at FROM commissions WHERE order_id=%s ORDER BY id LIMIT 1', [oid])
     if com:
-        events.append(('coin', stamp(com['created_at']), 'Commission Generated', com['created_at']))
+        events.append(('coin', stamp(com['created_at']), 'Commission Generated', com['created_at'], ''))
     events.sort(key=lambda e: str(e[3] or ''))
     total = float(quote.get('grand_total') or 0)
     received = round(sum(float(r['amount'] or 0) for r in receipts), 2)
     balance = max(0.0, round(total - received, 2))
     pct = round(received * 100 / total, 2) if total > 0 else 0
-    return {'activity': [{'kind': e[0], 'date': e[1], 'label': e[2]} for e in events],
+    return {'activity': [{'kind': e[0], 'date': e[1], 'label': e[2], 'by': e[4]} for e in events],
             'pay_status': {'total': total, 'received': received, 'balance': balance, 'pct': min(100, pct)}}
 
 
