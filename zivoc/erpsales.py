@@ -297,7 +297,7 @@ def import_orders(limit=20):
         "AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.erp_sales_order=e.name) ORDER BY e.order_date,e.name LIMIT %s", [MISSING, int(limit)])
     if not pending:
         return 0
-    default = db.one("SELECT id FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1")
+    default = db.one("SELECT id FROM users WHERE role IN ('admin','superadmin') AND active=1 ORDER BY id LIMIT 1")
     if not default:
         return 0
 

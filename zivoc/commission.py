@@ -15,7 +15,7 @@ def default_scheme():
 
 
 def effective_scheme(user_id):
-    row = db.one('SELECT s.* FROM users u JOIN commission_schemes s ON s.id=u.commission_scheme_id WHERE u.id=%s AND s.active=1 AND u.role=%s', [user_id, 'salesman'])
+    row = db.one('SELECT s.* FROM users u JOIN commission_schemes s ON s.id=u.commission_scheme_id WHERE u.id=%s AND s.active=1 AND u.role IN (%s,%s)', [user_id, 'salesman', 'freelancer'])
     return row or default_scheme()
 
 
@@ -56,7 +56,7 @@ def calculate(order):
     subtotal = float(quote['subtotal'])
     discount = float(quote['discount'])
     from .erporders import is_franchise_customer
-    result = {'quantity': quantity, 'subtotal': subtotal, 'discount': discount, 'eligible': bool(seller and seller['role'] == 'salesman' and not is_franchise_customer(order['customer'])),
+    result = {'quantity': quantity, 'subtotal': subtotal, 'discount': discount, 'eligible': bool(seller and seller['role'] in ('salesman', 'freelancer') and not is_franchise_customer(order['customer'])),
               'rate': 0.0, 'gross': 0.0, 'amount': 0.0, 'scheme': None}
     if result['eligible']:
         scheme = effective_scheme(seller['id'])
@@ -90,13 +90,13 @@ def attach_invoice(order, calc, invoice_id):
 def sync_rates():
     schemes = {int(s['id']): s for s in db.rows('SELECT id,type,percentage,active,is_default FROM commission_schemes')}
     default = next((s for s in schemes.values() if int(s['is_default'])), None)
-    for row in db.rows("SELECT id,commission_scheme_id FROM users WHERE role='salesman'"):
+    for row in db.rows("SELECT id,commission_scheme_id FROM users WHERE role IN ('salesman','freelancer')"):
         scheme = schemes.get(int(row['commission_scheme_id'] or 0))
         if not scheme or not int(scheme['active']):
             scheme = default
         rate = float(scheme['percentage']) if scheme and scheme['type'] == 'fixed' else 0
         db.q('UPDATE users SET commission_rate=%s WHERE id=%s', [rate, row['id']])
-    db.q("UPDATE users SET commission_rate=0,commission_scheme_id=NULL WHERE role<>'salesman'")
+    db.q("UPDATE users SET commission_rate=0,commission_scheme_id=NULL WHERE role NOT IN ('salesman','freelancer')")
 
 
 def team_schemes():
@@ -112,7 +112,7 @@ def page_context(args):
     default = default_scheme()
     default_id = int(default['id']) if default else 0
     schemes = {int(s['id']): s for s in db.rows('SELECT * FROM commission_schemes ORDER BY name')}
-    salesmen = db.rows("SELECT id,name,username,email,active,commission_scheme_id FROM users WHERE role='salesman' ORDER BY name")
+    salesmen = db.rows("SELECT id,name,username,email,active,commission_scheme_id FROM users WHERE role IN ('salesman','freelancer') ORDER BY name")
     counts = {}
     for man in salesmen:
         own = schemes.get(int(man['commission_scheme_id'] or 0))
@@ -154,7 +154,7 @@ def page_context(args):
     if tab == 'reports':
         reports['summary'] = db.rows(
             "SELECT u.id,u.name,COUNT(c.id) orders,COALESCE(SUM(c.amount),0) total,COALESCE(SUM(CASE WHEN c.paid_at IS NULL THEN c.amount ELSE 0 END),0) pending "
-            "FROM users u LEFT JOIN commissions c ON c.salesman_id=u.id AND c.status='approved' WHERE u.role='salesman' GROUP BY u.id,u.name ORDER BY total DESC,u.name")
+            "FROM users u LEFT JOIN commissions c ON c.salesman_id=u.id AND c.status='approved' WHERE u.role IN ('salesman','freelancer') GROUP BY u.id,u.name ORDER BY total DESC,u.name")
         reports['recent'] = db.rows(
             'SELECT c.id,c.amount,c.rate,c.quantity,c.created_at,c.paid_at,i.invoice_no,i.subtotal,i.discount,o.id order_id,o.customer,u.name '
             'FROM commissions c JOIN orders o ON o.id=c.order_id JOIN users u ON u.id=c.salesman_id LEFT JOIN invoices i ON i.id=c.invoice_id '

@@ -53,7 +53,7 @@ def sidebar(u):
     stored = saved(role)
     items = []
     for key, label, icon, roles in OPTIONS:
-        if role not in roles:
+        if role not in roles and not (u.get('is_super') and 'finance' in roles):
             continue
         if (role, key) not in LOCKED and stored.get(key, 1) == 0:
             continue

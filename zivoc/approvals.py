@@ -4,7 +4,7 @@ from flask import Response, request, session
 
 from . import db
 from .core import AppError, hash_equals, post
-from .helpers import csrf_token, order_label, user
+from .helpers import csrf_token, finance_access, order_label, user
 from .invoices import invoice_action
 from .quotations import qt_action
 from .receipts import receipt_action
@@ -39,7 +39,7 @@ def approval_items(u):
                           'meta': _money(r['total']),
                           'by': r['requester'] or '', 'at': _stamp(r['created_at']), 'sort': str(r['created_at'] or ''), 'url': '?page=quotation_create&id=' + str(int(r['id'])) + '&view=order',
                           'confirm': 'Approve order ' + order_label(r['id']) + '?'})
-    if u['role'] == 'finance':
+    if finance_access(u):
         for r in db.rows(
                 "SELECT r.id,r.order_id,r.req_amount,r.req_method,r.requested_at,o.customer,ru.name requester FROM order_receipts r "
                 "JOIN orders o ON o.id=r.order_id LEFT JOIN users ru ON ru.id=r.requested_by WHERE r.status<>'generated' ORDER BY r.id DESC LIMIT 100"):

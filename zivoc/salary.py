@@ -5,7 +5,7 @@ from flask import request
 
 from . import db
 from .core import AppError, now, post
-from .helpers import required, to_int, val
+from .helpers import finance_access, required, to_int, val
 
 PERIOD_RE = re.compile(r'^\d{4}-(0[1-9]|1[0-2])$')
 PAN_RE = re.compile(r'^[A-Z]{5}[0-9]{4}[A-Z]$')
@@ -20,7 +20,7 @@ def _require_hr(u):
 
 
 def _require_finance(u):
-    if u['role'] != 'finance':
+    if not finance_access(u):
         raise AppError('Finance access required.')
 
 
@@ -317,7 +317,7 @@ def salary_pdf():
     from flask import Response
     from .helpers import user
     u = user()
-    if not u or u['role'] not in ('hr', 'finance'):
+    if not u or not (u['role'] == 'hr' or finance_access(u)):
         return Response('Not found.', 404)
     sub_id = to_int(request.args.get('id'))
     row = None

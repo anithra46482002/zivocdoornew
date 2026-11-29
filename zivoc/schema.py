@@ -337,6 +337,13 @@ def permission_ensure():
     )
 
 
+def superadmin_ensure():
+    role = db.one("SHOW COLUMNS FROM users LIKE 'role'")
+    if role and "'superadmin'" not in str(role['Type']):
+        db.q("ALTER TABLE users MODIFY role ENUM('admin','superadmin','finance','hr','salesman','freelancer','fabricator') NOT NULL DEFAULT 'salesman'")
+    db.q("UPDATE users SET role='superadmin' WHERE email='admin@zivoc.invalid' AND role='admin'")
+
+
 def ensure_all():
 
     if _ready['done']:
@@ -367,6 +374,7 @@ def ensure_all():
         delivery_ensure()
         receipt_ensure()
         permission_ensure()
+        superadmin_ensure()
         erp_order_ensure()
         erp_sales_ensure()
         sales_orders_ensure()

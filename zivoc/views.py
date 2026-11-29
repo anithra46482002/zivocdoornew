@@ -14,7 +14,7 @@ from .core import (AppError, Redirect, add_days, add_months, fnum, hash_equals, 
 from .deletion import log_listing
 from .doorhandles import dh_brands
 from .drawing import wf_drawing_svg
-from .helpers import STAGES, order_label, order_no, cm_text, cm_unit, dim_unit, csrf_token, next_stage, owner, privileged, redirect, reset_user_cache, to_int, user
+from .helpers import finance_access, STAGES, order_label, order_no, cm_text, cm_unit, dim_unit, csrf_token, next_stage, owner, privileged, redirect, reset_user_cache, to_int, user
 from .hr import hr_advance_total, hr_attendance, hr_employee, hr_month, hr_workdays
 from .leads import lead_form_values, lead_listing, party_people, phone_owner
 from .avatars import refresh as avatar_refresh
@@ -173,7 +173,7 @@ def ctx_orders(u, all_access):
             lead_id = None
     args = request.args
     admin = u['role'] == 'admin'
-    tab = 'team' if admin and args.get('tab') == 'team' else ('my' if admin else '')
+    tab = ('my' if args.get('tab') == 'my' else 'team') if admin else ''
     if tab == 'my':
         where = ['o.salesman_id=%d' % int(u['id'])]
     elif tab == 'team':
@@ -251,7 +251,7 @@ def ctx_orders(u, all_access):
         '(SELECT MAX(created_at) FROM order_history WHERE order_id=o.id) updated_at ' + base +
         ' ORDER BY o.id DESC LIMIT %d OFFSET %d' % (limit, offset), params)
     roles = [r['role'] for r in db.rows('SELECT DISTINCT cu.role FROM orders o JOIN users cu ON cu.id=o.salesman_id ORDER BY cu.role')] if all_access else []
-    parties = [r['customer'] for r in db.rows("SELECT DISTINCT o.customer FROM orders o WHERE " + scope_clause + " AND o.customer IS NOT NULL AND o.customer<>'' AND o.id NOT IN (SELECT order_id FROM wf_quotations WHERE converted_at IS NULL) ORDER BY o.customer LIMIT 1000")]
+    parties = [r['customer'] for r in db.rows("SELECT DISTINCT o.customer FROM orders o WHERE " + scope_clause + (" AND o.salesman_id IN (SELECT id FROM users WHERE role=%s)" if role else "") + " AND o.customer IS NOT NULL AND o.customer<>'' AND o.id NOT IN (SELECT order_id FROM wf_quotations WHERE converted_at IS NULL) ORDER BY o.customer LIMIT 1000", [role] if role else [])]
     assignees = db.rows("SELECT id,name,role FROM users WHERE active=1 AND role IN ('salesman','freelancer','fabricator','admin') ORDER BY name") if admin else []
     keys = list(STAGES.keys())
     from .erporders import FRANCHISE_GROUP, customer_groups
@@ -310,16 +310,28 @@ def ctx_leaderboard(u):
             'SELECT x.id,x.name,x.role,x.avatar,COUNT(*) orders,COALESCE(SUM(q.subtotal),0) subtotal FROM wf_quotations q '
             'JOIN orders o ON o.id=q.order_id JOIN users x ON x.id=o.salesman_id WHERE ' + cond + ' AND ' + role_sql +
             ' GROUP BY x.id,x.name,x.role,x.avatar ORDER BY subtotal DESC,orders DESC,x.name', params)
+        ids = [int(r['id']) for r in data]
+        totals = {}
+        earned = {}
+        if ids:
+            marks = ','.join(['%s'] * len(ids))
+            for t in db.rows('SELECT o.salesman_id sid,COUNT(*) n FROM orders o WHERE o.salesman_id IN (' + marks + ') AND o.id NOT IN (SELECT order_id FROM wf_quotations WHERE converted_at IS NULL) GROUP BY o.salesman_id', ids):
+                totals[int(t['sid'])] = int(t['n'])
+            for t in db.rows("SELECT salesman_id sid,COALESCE(SUM(amount),0) s FROM commissions WHERE status='approved' AND salesman_id IN (" + marks + ') GROUP BY salesman_id', ids):
+                earned[int(t['sid'])] = float(t['s'])
         for r in data:
             rows.append({'id': r['id'], 'name': r['name'], 'photo': bool(r['avatar']), 'sub': '%s \u00b7 %d order%s' % (str(r['role']).capitalize(), int(r['orders']), '' if int(r['orders']) == 1 else 's'),
-                         'amount': float(r['subtotal']), 'orders': int(r['orders'])})
+                         'amount': float(r['subtotal']), 'orders': int(r['orders']), 'detail': True, 'role': str(r['role']).capitalize(),
+                         'total_orders': totals.get(int(r['id']), 0), 'commission': earned.get(int(r['id']), 0.0)})
     elif tab == 'products':
         data = db.rows(
-            'SELECT p.id,p.name,COALESCE(SUM(qi.quantity),0) qty,COALESCE(SUM(qi.line_total),0) subtotal FROM wf_quotations q '
+            'SELECT p.id,p.name,MAX(sp.image) image,COALESCE(SUM(qi.quantity),0) qty,COALESCE(SUM(qi.line_total),0) subtotal FROM wf_quotations q '
             'JOIN wf_quotation_items qi ON qi.quotation_id=q.id JOIN order_items oi ON oi.id=qi.order_item_id JOIN products p ON p.id=oi.product_id '
+            'LEFT JOIN erp_products ep ON ep.product_id=p.id LEFT JOIN stock_products sp ON sp.erp_name=ep.item_code '
             'WHERE ' + cond + ' GROUP BY p.id,p.name ORDER BY qty DESC,subtotal DESC,p.name', params)
         for r in data:
-            rows.append({'id': r['id'], 'name': r['name'], 'photo': False, 'sub': '%d unit%s sold' % (int(r['qty']), '' if int(r['qty']) == 1 else 's'),
+            image = erp.product_image_url(r['image'])
+            rows.append({'id': r['id'], 'name': r['name'], 'photo': False, 'image': image, 'sub': '%d unit%s sold' % (int(r['qty']), '' if int(r['qty']) == 1 else 's'),
                          'amount': float(r['subtotal']), 'orders': int(r['qty'])})
     else:
         data = db.rows(
@@ -640,9 +652,36 @@ def ctx_commissions(u, all_access):
 
 def ctx_team(u=None):
     sync = sync_team(force=False) if u and u['role'] in ('admin', 'hr') else None
-    return {'sync': sync, 'team': db.rows('SELECT id,name,username,email,role,monthly_target,commission_rate,commission_scheme_id,active,avatar,basic_pay,pan_number,bank_name,bank_account,bank_ifsc FROM users WHERE role IN (%s,%s,%s,%s,%s,%s) ORDER BY id DESC', ['salesman', 'freelancer', 'admin', 'fabricator', 'finance', 'hr']),
+    return {'sync': sync, 'team': db.rows('SELECT id,name,username,email,role,monthly_target,commission_rate,commission_scheme_id,active,avatar,basic_pay,pan_number,bank_name,bank_account,bank_ifsc FROM users WHERE role IN (%s,%s,%s,%s,%s,%s,%s) ORDER BY id DESC', ['salesman', 'freelancer', 'admin', 'superadmin', 'fabricator', 'finance', 'hr']),
             'schemes': team_schemes(), 'default_scheme': default_scheme(), 'role_choices': ROLE_CHOICES, 'erp_options': employee_options(), 'today': today()}
 
+
+
+def _activity_ctx(edit):
+    oid = int(edit['order']['id'])
+    quote = edit['quote']
+
+    def stamp(value):
+        return value.strftime('%d-%m-%Y') if hasattr(value, 'strftime') else (str(value)[:10] if value else '')
+
+    events = []
+    created = quote.get('created_at') or quote.get('quote_date')
+    events.append(('doc', stamp(created), 'Quotation Created', created))
+    receipts = db.rows("SELECT generated_at,amount FROM order_receipts WHERE order_id=%s AND status='generated' ORDER BY generated_at,id", [oid])
+    for r in receipts:
+        events.append(('cash', stamp(r['generated_at']), 'Cash Receipt Generated', r['generated_at']))
+    if quote.get('converted_at'):
+        events.append(('cart', stamp(quote['converted_at']), 'Converted to Order', quote['converted_at']))
+    com = db.one('SELECT created_at FROM commissions WHERE order_id=%s ORDER BY id LIMIT 1', [oid])
+    if com:
+        events.append(('coin', stamp(com['created_at']), 'Commission Generated', com['created_at']))
+    events.sort(key=lambda e: str(e[3] or ''))
+    total = float(quote.get('grand_total') or 0)
+    received = round(sum(float(r['amount'] or 0) for r in receipts), 2)
+    balance = max(0.0, round(total - received, 2))
+    pct = round(received * 100 / total, 2) if total > 0 else 0
+    return {'activity': [{'kind': e[0], 'date': e[1], 'label': e[2]} for e in events],
+            'pay_status': {'total': total, 'received': received, 'balance': balance, 'pct': min(100, pct)}}
 
 
 def ctx_quotation_create(u, all_access):
@@ -665,6 +704,7 @@ def ctx_quotation_create(u, all_access):
             ctx['edit'] = edit
             ctx['old'] = edit['old']
             ctx['order_view'] = request.args.get('view') == 'order'
+            ctx.update(_activity_ctx(edit))
         except AppError as exc:
             ctx['edit_error'] = str(exc)
     elif request.args.get('lead_id') and not ctx['old']:
@@ -709,6 +749,9 @@ def ctx_quotations(u):
     if not privileged(u):
         party_sql += ' AND o.salesman_id=%s'
         party_args.append(u['id'])
+    elif keep.get('role'):
+        party_sql += ' AND o.salesman_id IN (SELECT id FROM users WHERE role=%s)'
+        party_args.append(keep['role'])
     parties = [r['customer'] for r in db.rows(party_sql + ' ORDER BY o.customer LIMIT 1000', party_args)]
     limit = request.args.get('limit', '100')
     if limit not in ('100', '250', '500', '1000', 'All'):
@@ -912,7 +955,7 @@ def index():
         page = 'home'
     if page in ('deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'permission_manager') and (not u or u['role'] != 'admin'):
         page = 'home'
-    if page in ('payables_salary', 'payables_commission') and (not u or u['role'] not in ('finance', 'hr')):
+    if page in ('payables_salary', 'payables_commission') and (not u or u['role'] != 'hr' and not finance_access(u)):
         page = 'home'
     if page == 'order_receipts' and (not u or not eligible(u['role'], 'order_receipts')):
         page = 'home'
@@ -1217,7 +1260,7 @@ def install():
                 hashed = hash_password('Apple@123')
                 admin = db.one("SELECT id FROM users WHERE username='admin' LIMIT 1")
                 if admin:
-                    db.q("UPDATE users SET password=%s, role='admin', active=1 WHERE id=%s", [hashed, admin['id']])
+                    db.q("UPDATE users SET password=%s, role=IF(role='superadmin','superadmin','admin'), active=1 WHERE id=%s", [hashed, admin['id']])
                 else:
                     email = 'admin@zivoc.invalid'
                     if db.one('SELECT id FROM users WHERE email=%s', [email]):
@@ -1235,7 +1278,7 @@ def install():
                 if not db.one("SHOW COLUMNS FROM users LIKE 'username'"):
                     db.q('ALTER TABLE users ADD COLUMN username VARCHAR(80) NULL UNIQUE AFTER name')
                 existing = db.one('SELECT id,role FROM users WHERE username=%s', ['admin'])
-                if existing and existing['role'] != 'admin':
+                if existing and existing['role'] not in ('admin', 'superadmin'):
                     raise AppError('Username admin is already used by a non-admin account. Resolve this conflict before continuing.')
                 if not existing:
                     email = 'admin@zivoc.invalid'

@@ -24,6 +24,9 @@ def user():
     uid = session.get('uid')
     if uid:
         account = db.one('SELECT * FROM users WHERE id=%s AND active=1', [uid])
+        if account and account['role'] == 'superadmin':
+            account['role'] = 'admin'
+            account['is_super'] = 1
     g.user_loaded = True
     g.user_value = account
     return account
@@ -32,6 +35,10 @@ def user():
 def reset_user_cache():
     g.pop('user_loaded', None)
     g.pop('user_value', None)
+
+
+def finance_access(u):
+    return bool(u) and (u['role'] == 'finance' or bool(u.get('is_super')))
 
 
 def privileged(u):

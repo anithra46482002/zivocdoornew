@@ -184,11 +184,11 @@ def _user_update(u):
     record = db.one('SELECT * FROM users WHERE id=%s', [user_id])
     if not record:
         raise AppError('Team member unavailable.')
-    if u['role'] == 'hr' and record['role'] == 'admin':
+    if u['role'] == 'hr' and record['role'] in ('admin', 'superadmin'):
         raise AppError('Only an administrator can edit an administrator account.')
     sales_side = record['role'] in ('salesman', 'freelancer')
     scheme_id = to_int(val('commission_scheme_id')) or None
-    if record['role'] != 'salesman':
+    if record['role'] not in ('salesman', 'freelancer'):
         scheme_id = None
     elif scheme_id and not db.one('SELECT id FROM commission_schemes WHERE id=%s AND is_default=0', [scheme_id]):
         raise AppError('Commission scheme unavailable.')
@@ -262,9 +262,9 @@ def _user_delete(u):
         raise AppError('User unavailable.')
     if int(record['id']) == int(u['id']):
         raise AppError('You cannot delete your own account.')
-    if u['role'] == 'hr' and record['role'] == 'admin':
+    if u['role'] == 'hr' and record['role'] in ('admin', 'superadmin'):
         raise AppError('Only an administrator can remove an administrator account.')
-    if record['role'] == 'admin' and int(db.one("SELECT COUNT(*) n FROM users WHERE role='admin' AND active=1 AND id<>%s", [user_id])['n']) == 0:
+    if record['role'] in ('admin', 'superadmin') and int(db.one("SELECT COUNT(*) n FROM users WHERE role IN ('admin','superadmin') AND active=1 AND id<>%s", [user_id])['n']) == 0:
         raise AppError('The last active administrator cannot be deleted.')
     delete_erp_employee(str(record.get('employee_id') or '').strip())
     try:
@@ -366,8 +366,8 @@ def _commission_scheme_delete(u):
 def _commission_assign(u):
     require_manager(u)
     user_id = to_int(val('user_id'))
-    if not db.one("SELECT id FROM users WHERE id=%s AND role='salesman'", [user_id]):
-        raise AppError('Only salesmen can be assigned a commission scheme.')
+    if not db.one("SELECT id FROM users WHERE id=%s AND role IN ('salesman','freelancer')", [user_id]):
+        raise AppError('Only salesmen and freelancers can be assigned a commission scheme.')
     scheme_id = to_int(val('commission_scheme_id')) or None
     if scheme_id and not db.one('SELECT id FROM commission_schemes WHERE id=%s AND is_default=0', [scheme_id]):
         raise AppError('Commission scheme unavailable.')

@@ -12,7 +12,7 @@ from .core import AppError, now, php_date
 from .commission import settle_order
 from .erporders import push_payment_entry
 
-from .helpers import order_label, owner, positive, privileged, required, to_int, user
+from .helpers import finance_access, order_label, owner, positive, privileged, required, to_int, user
 from .workflow import wf_id, wf_log
 
 METHODS = ('Cash', 'Bank', 'Cheque')
@@ -157,7 +157,7 @@ def receipt_action(action, u):
         session['back_to_order'] = oid
         return True
     if action == 'receipt_generate':
-        if u['role'] != 'finance':
+        if not finance_access(u):
             raise AppError('Finance access required.')
         rid = wf_id('receipt_id')
         method = required('payment_method', 30)

@@ -1,6 +1,6 @@
-{% macro lbp_av(r) %}<span class="lbp-av ld-c{{ r['id'] % 6 }}">{% if r['photo'] %}<img class="lbp-img" src="/avatar?id={{ r['id'] }}" alt="{{ r['name'] }}">{% else %}{{ (r['name'] or '?')[:1]|upper }}{% endif %}</span>{% endmacro %}
+{% macro lbp_av(r) %}<span class="lbp-av ld-c{{ r['id'] % 6 }}">{% if r['photo'] %}<img class="lbp-img" src="/avatar?id={{ r['id'] }}" alt="{{ r['name'] }}">{% elif r['image'] %}<img class="lbp-img" src="{{ r['image'] }}" alt="{{ r['name'] }}" loading="lazy" referrerpolicy="no-referrer">{% else %}{{ (r['name'] or '?')[:1]|upper }}{% endif %}</span>{% endmacro %}
 {% set lb_titles = {'employee': 'Employee leaderboard', 'freelancer': 'Freelancer leaderboard', 'products': 'Top-selling products', 'customers': 'Top customers'} %}
-<div class="page-heading"><div><h1>{{ lb_titles[lb_tab] }}</h1><p class="muted">{% if lb_tab == 'products' %}Ranked by units sold in quotations converted to orders{% else %}Ranked by subtotal of quotations converted to orders{% endif %}</p></div></div>
+<div class="page-heading"><div><h1>{{ lb_titles[lb_tab] }}</h1><p class="muted">{% if lb_tab == 'products' %}Ranked by units sold in quotations converted to orders{% else %}Ranked by subtotal of quotations converted to orders{% endif %}</p></div><form method="get" class="lb-switch"><input type="hidden" name="page" value="leaderboard">{% if f_from %}<input type="hidden" name="from" value="{{ f_from }}"><input type="hidden" name="to" value="{{ f_to }}">{% endif %}<select name="tab" aria-label="Leaderboard type" data-autosubmit-select>{% for k, l in lb_tabs %}<option value="{{ k }}" {{ 'selected' if k == lb_tab else '' }}>{{ l }}</option>{% endfor %}</select></form></div>
 {{ date_pills('leaderboard', {'tab': lb_tab}, f_from, f_to) }}
 <section class="card lbp-card">
 <div class="lb-sum"><span>{{ 'Units sold' if lb_tab == 'products' else 'Orders converted' }} <strong>{{ lb_orders }}</strong></span><span>Total subtotal <strong>{{ '{:,.2f}'.format(lb_total) }}</strong></span></div>
@@ -8,7 +8,7 @@
 {% set top = lb_rows[:3] %}
 <div class="lbp-body{{ ' lbp-split' if lb_rows|length > 3 else '' }}">
 <div class="lbp-podium">
-{% for pos in (2, 1, 3) %}{% if top|length >= pos %}{% set r = top[pos - 1] %}<div class="lbp-spot lbp-p{{ pos }}">
+{% for pos in (2, 1, 3) %}{% if top|length >= pos %}{% set r = top[pos - 1] %}<div class="lbp-spot lbp-p{{ pos }}{{ ' lb-click' if r['detail'] else '' }}"{% if r['detail'] %} data-ld-open="lb-d-{{ r['id'] }}" role="button" tabindex="0"{% endif %}>
 {% if pos == 1 %}<svg class="lbp-crown" viewBox="0 0 24 24" fill="#f5b800" aria-hidden="true"><path d="M3 18 2 7l5 4 5-7 5 7 5-4-1 11z"/></svg>{% endif %}
 <div class="lbp-ring">{{ lbp_av(r) }}<b class="lbp-badge">{{ pos }}</b></div>
 <strong class="lbp-name">{{ r['name'] }}</strong>
@@ -18,7 +18,8 @@
 </div>{% else %}<div class="lbp-spot lbp-empty"></div>{% endif %}{% endfor %}
 </div>
 {% if lb_rows|length > 3 %}<div class="lbp-table"><div class="lbp-th"><span>Rank</span><span>{{ 'Product' if lb_tab == 'products' else ('Customer' if lb_tab == 'customers' else 'Player') }}</span><span>Subtotal</span></div>
-{% for r in lb_rows[3:] %}<div class="lbp-row"><span class="lbp-rk">{{ r['rank'] }}</span><span class="lbp-who">{{ lbp_av(r) }}<span class="lbp-who-t"><strong>{{ r['name'] }}</strong><small>{{ r['sub'] }}</small></span></span><span class="lbp-coins"><i class="lbp-coin">&#8377;</i>{{ '{:,.0f}'.format(r['amount']) }}</span></div>{% endfor %}</div>{% endif %}
+{% for r in lb_rows[3:] %}<div class="lbp-row{{ ' lb-click' if r['detail'] else '' }}"{% if r['detail'] %} data-ld-open="lb-d-{{ r['id'] }}" role="button" tabindex="0"{% endif %}><span class="lbp-rk">{{ r['rank'] }}</span><span class="lbp-who">{{ lbp_av(r) }}<span class="lbp-who-t"><strong>{{ r['name'] }}</strong><small>{{ r['sub'] }}</small></span></span><span class="lbp-coins"><i class="lbp-coin">&#8377;</i>{{ '{:,.0f}'.format(r['amount']) }}</span></div>{% endfor %}</div>{% endif %}
 </div>
 {% else %}{{ empty_state('No converted orders in this period.') }}{% endif %}
+{% for r in lb_rows if r['detail'] %}<dialog class="qt-dialog ld-dialog lb-dialog" id="lb-d-{{ r['id'] }}" aria-label="{{ r['name'] }}"><div class="tm-dbody"><div class="qt-dialog-head"><h3>{{ r['name'] }}</h3><button type="button" class="qt-dialog-x" data-ld-close aria-label="Close">&#10005;</button></div><div class="lb-prof">{{ lbp_av(r) }}<small>{{ r['role'] }}</small></div><div class="lb-stats"><div><small>Total orders</small><strong>{{ r['total_orders'] }}</strong></div><div><small>Commission earned</small><strong>&#8377;{{ '{:,.2f}'.format(r['commission']) }}</strong></div></div></div></dialog>{% endfor %}
 </section>

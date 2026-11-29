@@ -260,6 +260,22 @@ def invoice_document(name):
     return _call('GET', '/api/resource/Sales Invoice/' + requests.utils.quote(str(name), safe='')).get('data') or {}
 
 
+def existing_invoice_names(names):
+    names = [n for n in names if n]
+    if not names:
+        return set()
+    try:
+        data = _call('GET', '/api/resource/Sales Invoice', params={
+            'filters': json.dumps([['name', 'in', names]]),
+            'fields': json.dumps(['name']),
+            'limit_page_length': len(names)}).get('data')
+    except Exception:
+        return None
+    if not isinstance(data, list):
+        return None
+    return {d['name'] for d in data if isinstance(d, dict) and d.get('name')}
+
+
 def invoice_details(names):
     names = [n for n in names if n]
     if not names:

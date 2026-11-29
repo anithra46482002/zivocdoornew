@@ -83,7 +83,7 @@ def sync_team(force=True):
             if not email:
                 email = username + '@employee.zivoc.invalid'
             if record:
-                db.q('UPDATE users SET employee_id=%s,name=%s,role=%s' + (',active=0' if not active else '') + ' WHERE id=%s', [code, name, role, record['id']])
+                db.q("UPDATE users SET employee_id=%s,name=%s,role=IF(role='superadmin','superadmin',%s)" + (',active=0' if not active else '') + ' WHERE id=%s', [code, name, role, record['id']])
                 updated += 1
                 _sync_avatar(code, item)
             else:

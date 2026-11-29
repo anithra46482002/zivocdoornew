@@ -18,7 +18,7 @@ from reportlab.pdfgen import canvas
 from . import config, db
 from .commission import attach_invoice, calculate
 from .core import AppError, add_days, now, php_date, php_round
-from .erporders import invoice_details, invoice_document, push_sales_invoice
+from .erporders import existing_invoice_names, invoice_details, invoice_document, push_sales_invoice
 from .helpers import owner, privileged, to_int, user, val
 from .workflow import wf_date, wf_id, wf_log
 
@@ -409,7 +409,38 @@ def invoice_action(action, u):
     return False
 
 
+_prune = {'at': 0.0}
+
+
+def prune_deleted_invoices():
+    import time
+    if time.time() - _prune['at'] < 60:
+        return
+    _prune['at'] = time.time()
+    rows = db.rows("SELECT id,erp_sales_invoice FROM invoices WHERE erp_sales_invoice IS NOT NULL AND erp_sales_invoice<>'' ORDER BY id DESC LIMIT 500")
+    if not rows:
+        return
+    found = existing_invoice_names([r['erp_sales_invoice'] for r in rows])
+    if found is None:
+        return
+    gone = [int(r['id']) for r in rows if r['erp_sales_invoice'] not in found]
+    if not gone:
+        return
+    marks = ','.join(['%s'] * len(gone))
+    db.begin()
+    db.q('UPDATE commissions SET invoice_id=NULL WHERE invoice_id IN (' + marks + ')', gone)
+    db.q('DELETE FROM invoices WHERE id IN (' + marks + ')', gone)
+    db.commit()
+
+
 def ctx_sales_invoices(u, all_access):
+    try:
+        prune_deleted_invoices()
+    except Exception:
+        try:
+            db.rollback()
+        except Exception:
+            pass
     args = request.args
     where = ['1=1'] if privileged(u) else ['(o.salesman_id=%d OR i.created_by=%d)' % (int(u['id']), int(u['id']))]
     params = []

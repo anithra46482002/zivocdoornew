@@ -18,10 +18,10 @@
 </tbody></table></div>
 <div class="cm-foot"><span class="muted">Showing {{ (cm_start + 1) if cm_total else 0 }} &ndash; {{ cm_start + cm_rows|length }} of {{ cm_total }} schemes</span><span class="cm-pager">{% for n in range(1, cm_pages + 1) %}<a class="{{ 'on' if n == cm_page else '' }}" href="?page=commission_schemes&p={{ n }}{{ ('&q=' ~ cm_search|urlencode) if cm_search else '' }}">{{ n }}</a>{% endfor %}</span></div></section>
 {% elif cm_tab == 'assign' %}
-<section class="card cm-card"><div class="cm-bar"><div><h2>Assign Members</h2><p class="muted">Salesmen use the default scheme ({{ cm_default['name'] if cm_default else 'None' }}) unless assigned another. Freelancers do not earn commission.</p></div></div>
-<div class="table-scroll"><table class="cm-table"><thead><tr><th>Salesman</th><th>Current scheme</th><th>Assign scheme</th></tr></thead><tbody>
+<section class="card cm-card"><div class="cm-bar"><div><h2>Assign Members</h2><p class="muted">Salesmen and freelancers use the default scheme ({{ cm_default['name'] if cm_default else 'None' }}) unless assigned another.</p></div></div>
+<div class="table-scroll"><table class="cm-table"><thead><tr><th>Member</th><th>Current scheme</th><th>Assign scheme</th></tr></thead><tbody>
 {% for m in cm_salesmen %}<tr><td><strong>{{ m['name'] }}</strong><br><small class="muted">{{ m['username'] or m['email'] }}</small></td><td>{{ m['effective_name'] }}</td><td>{{ start_form('commission_assign', 'cm-assign') }}<input type="hidden" name="user_id" value="{{ m['id'] }}"><select name="commission_scheme_id" aria-label="Scheme for {{ m['name'] }}"><option value="">Default scheme</option>{% for sc in cm_options %}{% if sc['active'] or sc['id'] == m['commission_scheme_id'] %}<option value="{{ sc['id'] }}" {{ 'selected' if sc['id'] == m['commission_scheme_id'] else '' }}>{{ sc['name'] }}</option>{% endif %}{% endfor %}</select><button type="submit">Save</button></form></td></tr>
-{% else %}<tr><td colspan="3" class="muted">No salesmen yet.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="3" class="muted">No salesmen or freelancers yet.</td></tr>{% endfor %}
 </tbody></table></div></section>
 {% else %}
 <section class="card cm-card"><div class="cm-bar"><div><h2>Commission Reports</h2><p class="muted">Commission is created when finance approves an invoice.</p></div></div>
@@ -45,7 +45,7 @@
 <div class="cm-ranges" data-cm-rows>{% for r in f['ranges'] %}<div class="cm-row"><input type="number" min="1" name="ranges[{{ loop.index0 }}][min]" value="{{ r['min_qty'] }}" aria-label="From quantity"><span>to</span><input type="number" min="1" name="ranges[{{ loop.index0 }}][max]" value="{{ r['max_qty'] }}" aria-label="To quantity"><input type="number" min="0" max="100" step="0.01" name="ranges[{{ loop.index0 }}][pct]" value="{{ r['percentage'] }}" aria-label="Commission percent" placeholder="%"><button type="button" class="cm-ib cm-del" data-cm-remove aria-label="Remove range">&times;</button></div>{% endfor %}</div>
 <button type="button" class="cm-addrange" data-cm-add>+ Add Range</button></div>
 <div class="cm-statusrow"><span class="cm-lbl">Status</span><label class="cm-switch"><input type="checkbox" name="active" value="1" {{ 'checked' if f['active'] else '' }} {{ 'disabled' if f['is_default'] else '' }}><span class="cm-track" aria-hidden="true"></span><span class="cm-switch-text">Active</span></label></div>
-{% if f['is_default'] %}<p class="muted">This is the default scheme. It applies to every salesman without another scheme and always stays active.</p>{% endif %}
+{% if f['is_default'] %}<p class="muted">This is the default scheme. It applies to every salesman and freelancer without another scheme and always stays active.</p>{% endif %}
 <div class="cm-pfoot"><a class="cm-cancel" href="?page=commission_schemes">Cancel</a><button type="submit" class="cm-save">Save Scheme</button></div>
 </form>
 <template id="cm-row-tpl"><div class="cm-row"><input type="number" min="1" name="ranges[__][min]" aria-label="From quantity"><span>to</span><input type="number" min="1" name="ranges[__][max]" aria-label="To quantity"><input type="number" min="0" max="100" step="0.01" name="ranges[__][pct]" aria-label="Commission percent" placeholder="%"><button type="button" class="cm-ib cm-del" data-cm-remove aria-label="Remove range">&times;</button></div></template>
