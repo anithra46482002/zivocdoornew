@@ -23,8 +23,8 @@
  const money=n=>'\u20b9'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
  const short=v=>v>=100000&&v%100000===0?(v/100000)+'L':v>=1000?(Math.round(v/100)/10)+'K':String(v);
  const selected=new Set();
- const customerKey=value=>String(value||'').trim().toLocaleLowerCase();
- const matchesCustomer=r=>!selected.size||selected.has(customerKey(r.customer));
+ const userKey=value=>String(value??'').trim();
+ const matchesUser=r=>!selected.size||selected.has(userKey(r.user_id));
  const inRange=(r,start,end)=>r.d&&r.d>=start&&r.d<end;
  let rows=[];
  function build(r){
@@ -74,16 +74,16 @@
   return empty;
  }
  function render(){
-  rows=(data.rows||[]).filter(matchesCustomer).filter(r=>r&&r.d);
+  rows=(data.rows||[]).filter(r=>r&&r.d).filter(matchesUser);
   const cfg=build(select.value),visibleRows=rows.filter(r=>inRange(r,cfg.start,cfg.end));
   const vals=cfg.b.map(x=>({label:x.label,v:visibleRows.reduce((s,r)=>r.d>=x.start&&r.d<x.end?s+Number(r.a||0):s,0)}));
   const total=vals.reduce((s,x)=>s+x.v,0),max=Math.max(0,...vals.map(x=>x.v)),sc=nice(max),top=sc.step*sc.ticks;
   totalEl.textContent=money(total);
   const prev=cfg.prev?rows.reduce((s,r)=>inRange(r,cfg.prev.start,cfg.prev.end)?s+Number(r.a||0):s,0):0;
   if(cfg.prev&&prev>0){const pct=(total-prev)/prev*100,up=pct>=0;deltaEl.hidden=false;deltaEl.className='wl-delta '+(up?'up':'down');deltaEl.textContent=(up?'\u25B2 +':'\u25BC ')+pct.toFixed(1)+'%';}else deltaEl.hidden=true;
-  const walletBalance=(data.wallets||[]).filter(w=>!selected.size||selected.has(customerKey(w.name))).reduce((s,w)=>s+Number(w.wallet||0),0);
+  const walletBalance=(data.wallets||[]).filter(w=>!selected.size||selected.has(userKey(w.id))).reduce((s,w)=>s+Number(w.wallet||0),0);
   if(balanceEl)balanceEl.textContent=money(walletBalance);
-  const pending=(data.pending||[]).filter(matchesCustomer).filter(r=>inRange(r,cfg.start,cfg.end));
+  const pending=(data.pending||[]).filter(matchesUser).filter(r=>inRange(r,cfg.start,cfg.end));
   if(pendingEl)pendingEl.textContent=money(pending.reduce((s,r)=>s+Number(r.a||0),0));
   if(pendingCountEl)pendingCountEl.textContent=String(pending.length);
   let ys='',ls='';
@@ -93,7 +93,7 @@
   let labels='';vals.forEach(x=>{labels+='<span>'+x.label+'</span>';});
   plot.innerHTML='<div class="wl-y">'+ys+'</div><div class="wl-zone"><div class="wl-lines">'+ls+'</div><div class="wl-bars">'+cols+'</div><div class="wl-x">'+labels+'</div></div>';
   plot.querySelectorAll('.wl-col').forEach(c=>c.addEventListener('click',()=>{plot.querySelectorAll('.wl-col').forEach(o=>o.classList.toggle('on',o===c));}));
-  document.querySelectorAll('[data-wl-row]').forEach(row=>{const r={customer:row.dataset.wlCustomer,d:row.dataset.wlDate};row.hidden=!matchesCustomer(r)||!inRange(r,cfg.start,cfg.end);});
+  document.querySelectorAll('[data-wl-row]').forEach(row=>{const r={user_id:row.dataset.wlUserId,d:row.dataset.wlDate};row.hidden=!matchesUser(r)||!inRange(r,cfg.start,cfg.end);});
   document.querySelectorAll('[data-wl-panel]').forEach(panel=>{
    const list=Array.from(panel.querySelectorAll('[data-wl-row]')),visible=list.some(el=>!el.hidden),existing=panel.querySelector('[data-wl-dynamic-empty]');
    if(!visible&&!panel.querySelector('.empty')){if(!existing)addEmpty(panel,'[data-wl-dynamic-empty]',panel.dataset.wlPanel==='upcoming'?'No upcoming commissions for these filters.':'No commission earnings for these filters.');}
@@ -103,10 +103,10 @@
  function filterSearch(){const q=(searchEl.value||'').trim().toLocaleLowerCase(),options=Array.from(document.querySelectorAll('[data-wl-customer-option]'));let shown=0;options.forEach(row=>{const name=row.querySelector('.wl-customer-name')?.textContent||'';row.hidden=!name.trim().toLocaleLowerCase().includes(q);if(!row.hidden)shown++;});let noMatch=document.querySelector('[data-wl-search-empty]');if(q&&options.length&&shown===0){if(!noMatch){noMatch=document.createElement('div');noMatch.className='wl-filter-empty';noMatch.dataset.wlSearchEmpty='';noMatch.textContent='No customers match your search';document.querySelector('[data-wl-customer-list]').append(noMatch);}}else if(noMatch)noMatch.remove();}
  if(openBtn&&dialog){openBtn.addEventListener('click',()=>{dialog.showModal();if(searchEl){searchEl.value='';filterSearch();}});}
  if(closeBtn&&dialog)closeBtn.addEventListener('click',()=>dialog.close());
-if(dialog){dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});dialog.addEventListener('close',()=>{document.querySelectorAll('[data-wl-customer-check]').forEach(c=>{c.checked=selected.has(customerKey(c.value));});if(searchEl){searchEl.value='';filterSearch();}});}
+if(dialog){dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});dialog.addEventListener('close',()=>{document.querySelectorAll('[data-wl-customer-check]').forEach(c=>{c.checked=selected.has(userKey(c.value));});if(searchEl){searchEl.value='';filterSearch();}});}
  if(searchEl)searchEl.addEventListener('input',filterSearch);
  if(resetBtn)resetBtn.addEventListener('click',()=>{selected.clear();document.querySelectorAll('[data-wl-customer-check]').forEach(c=>{c.checked=false;});render();});
- if(applyBtn&&dialog)applyBtn.addEventListener('click',()=>{selected.clear();document.querySelectorAll('[data-wl-customer-check]:checked').forEach(c=>selected.add(customerKey(c.value)));dialog.close();render();});
+ if(applyBtn&&dialog)applyBtn.addEventListener('click',()=>{selected.clear();document.querySelectorAll('[data-wl-customer-check]:checked').forEach(c=>selected.add(userKey(c.value)));dialog.close();render();});
  if(select)select.addEventListener('change',render);
  render();
 })();

@@ -643,16 +643,20 @@ def ctx_commissions(u, all_access):
         row['received'] = got
         row['remaining'] = max(round(total - got, 2), 0)
         row['pct'] = int(min(100, php_round(got / total * 100))) if total > 0 else 0
-    chart = [{'d': str(r['d'])[:10], 'a': float(r['a']), 'customer': r['customer'] or ''} for r in db.rows(
-        "SELECT COALESCE(c.approved_at,c.created_at) d,c.amount a,o.customer FROM commissions c JOIN orders o ON o.id=c.order_id WHERE c.status='approved' AND " + scope_sql + ' ORDER BY d')]
+    chart = [{'d': str(r['d'])[:10], 'a': float(r['a']), 'customer': r['customer'] or '', 'user_id': int(r['user_id'])} for r in db.rows(
+        "SELECT COALESCE(c.approved_at,c.created_at) d,c.amount a,o.customer,c.salesman_id user_id FROM commissions c JOIN orders o ON o.id=c.order_id WHERE c.status='approved' AND " + scope_sql + ' ORDER BY d,c.id')]
+    user_scope = "u.role IN ('salesman','freelancer') AND u.active=1"
+    user_params = []
+    if not all_access:
+        user_scope += ' AND u.id=%s'
+        user_params.append(int(u['id']))
     customer_wallets = db.rows(
-        "SELECT TRIM(o.customer) customer, "
-        "ROUND(SUM(CASE WHEN c.status='approved' THEN c.amount ELSE 0 END) - "
-        "SUM(CASE WHEN c.status='approved' AND c.erp_journal_entry IS NOT NULL THEN c.amount ELSE 0 END),2) wallet "
-        "FROM commissions c JOIN orders o ON o.id=c.order_id WHERE " + scope_sql +
-        " AND TRIM(COALESCE(o.customer,''))<>'' GROUP BY TRIM(o.customer) ORDER BY customer")
-    customers = [{'name': r['customer'], 'wallet': float(r['wallet'] or 0)} for r in customer_wallets]
-    pending_rows = [{'d': str(r['created_at'])[:10] if r['created_at'] else '', 'a': float(r['amount']), 'customer': r['customer'] or ''} for r in upcoming]
+        "SELECT u.id,u.name,u.role,COALESCE(SUM(CASE WHEN c.status='approved' THEN c.amount ELSE 0 END) - "
+        "SUM(CASE WHEN c.status='approved' AND c.erp_journal_entry IS NOT NULL THEN c.amount ELSE 0 END),0) wallet "
+        "FROM users u LEFT JOIN commissions c ON c.salesman_id=u.id "
+        "WHERE " + user_scope + " GROUP BY u.id,u.name,u.role ORDER BY u.name ASC", user_params)
+    customers = [{'id': int(r['id']), 'name': r['name'], 'role': r['role'], 'wallet': float(r['wallet'] or 0)} for r in customer_wallets]
+    pending_rows = [{'d': str(r['created_at'])[:10] if r['created_at'] else '', 'a': float(r['amount']), 'customer': r['customer'] or '', 'user_id': int(r['salesman_id'])} for r in upcoming]
     return {'upcoming': upcoming, 'history': history, 'wl_chart': chart, 'wl_balance': round(sum(c['wallet'] for c in customers), 2),
             'wl_pending': round(sum(float(r['amount']) for r in upcoming), 2), 'wl_today': today(), 'wl_customers': customers,
             'wl_pending_rows': pending_rows}

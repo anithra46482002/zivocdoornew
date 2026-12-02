@@ -924,3 +924,7 @@ html,body{max-width:100%;overflow-x:hidden}
   .wl-balance,.wl-upstat{min-height:190px}
   .wl-chart{min-height:420px}
 }
+
+/* Wallet filter user category label */
+.wl-user-category{flex:0 0 auto;padding:3px 7px;border-radius:999px;background:#f0ebff;color:#6544dc;font-size:11px;font-weight:700;white-space:nowrap}
+@media(max-width:480px){.wl-user-category{font-size:10px;padding:3px 6px}}
