@@ -542,8 +542,10 @@ def handle_post():
             current_app.logger.error('Save reference %s action %s: %r', reference, action or 'unknown', exc)
             if exc.args and exc.args[0] == 1062:
                 session['error'] = 'This record already exists (daily attendance, email or order reference).'
+            elif exc.args and exc.args[0] == 2059:
+                session['error'] = 'Database authentication is not configured for this application. Ask the database administrator to switch the ZIVOC application account to a password-compatible MariaDB authentication plugin; no quotation SQL update is required.'
             else:
-                session['error'] = 'Database save failed (reference %s). Apply quotation-update.sql, then retry; entered values have been retained.' % reference
+                session['error'] = 'Database save failed (reference %s). Check the server log and database configuration; entered values have been retained.' % reference
         elif isinstance(exc, AppError):
             session['error'] = str(exc)
         else:
