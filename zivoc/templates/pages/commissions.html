@@ -1,7 +1,7 @@
 {% macro amt(v) %}{{ wf_money(v)|replace('.00', '') }}{% endmacro %}
 {% macro order_link(c) %}?page=quotation_create&id={{ c['order_id'] }}&view=order{% endmacro %}
 <div class="wl">
-<div class="wl-head"><h1>Wallet</h1><p class="muted">Track your commissions and earnings</p></div>
+<div class="wl-head"><h1 data-wl-heading>Wallet</h1></div>
 <div class="wl-grid"><div class="wl-summary-stack">
 <section class="wl-balance wl-glass" data-wl-balance><div><span class="wl-label">Total Wallet Balance</span><strong class="wl-big" data-wl-balance-value>{{ wf_money(wl_balance) }}</strong><small class="wl-note">Total earned commission</small></div>
 <svg class="wl-wallet-art" viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="wlg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9a4ff"/><stop offset="1" stop-color="#7b5cf0"/></linearGradient></defs><rect x="14" y="16" width="86" height="64" rx="14" fill="#c9b9ff"/><rect x="8" y="26" width="98" height="62" rx="14" fill="url(#wlg1)"/><rect x="72" y="46" width="42" height="24" rx="12" fill="#a28bf7"/><circle cx="87" cy="58" r="5" fill="#e9e2ff"/></svg></section>

@@ -653,7 +653,7 @@ button.rp-sum{cursor:pointer;min-width:210px}
 .nav-sub{display:none;flex-direction:column;margin:2px 0 4px 20px;padding-left:8px;border-left:2px solid var(--line)}
 .nav-group.open .nav-sub{display:flex}
 .wl{--h:200px;max-width:1240px;margin:0 auto}
-.wl-head h1{margin-bottom:2px}.wl-head p{margin-bottom:18px}
+.wl-head{margin-bottom:22px}.wl-head h1{margin-bottom:2px}.wl-head p{margin-bottom:18px}
 .wl-glass{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(247,244,255,.88));border:1px solid rgba(255,255,255,.95);border-radius:22px;box-shadow:0 10px 30px rgba(92,59,217,.1);padding:20px}
 .wl-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .wl-balance{display:flex;justify-content:space-between;align-items:center;gap:12px;overflow:hidden;background:linear-gradient(120deg,#fff 0,#efeaff 100%)}
