@@ -421,3 +421,16 @@ document.addEventListener('change',event=>{
   if(b)b.addEventListener('click',()=>{const o=g.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');const all=read();all[name]=o;write(all);});
  });
 })();
+
+// Team Management role filters: client-side only; preserves existing employee actions and data.
+(function(){
+ const tabs=document.querySelectorAll("[data-team-filter]");
+ const records=document.querySelectorAll(".tm-team-record[data-team-role]");
+ if(!tabs.length||!records.length)return;
+ const normalize=role=>{const value=String(role||"").toLowerCase().trim();return value==="freelancers"?"freelancer":value;};
+ tabs.forEach(tab=>tab.addEventListener("click",()=>{
+  const selected=tab.dataset.teamFilter;
+  tabs.forEach(item=>{const active=item===tab;item.classList.toggle("is-active",active);item.setAttribute("aria-selected",active?"true":"false");});
+  records.forEach(record=>{const role=normalize(record.dataset.teamRole);record.hidden=selected!=="all"&&role!==normalize(selected);});
+ }));
+})();
