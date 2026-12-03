@@ -30,7 +30,10 @@ def receipts_for(oid):
 
 
 def _committed(oid, skip=0):
-    row = db.one('SELECT COALESCE(SUM(COALESCE(amount,req_amount,0)),0) s FROM order_receipts WHERE order_id=%s AND id<>%s', [oid, skip])
+    if receipt_pdf_approval_table_exists():
+        row = db.one("SELECT COALESCE(SUM(COALESCE(r.amount,r.req_amount,0)),0) s FROM order_receipts r LEFT JOIN order_receipt_pdf_approvals pa ON pa.receipt_id=r.id WHERE r.order_id=%s AND r.id<>%s AND COALESCE(pa.status,'pending')<>'rejected'", [oid, skip])
+    else:
+        row = db.one('SELECT COALESCE(SUM(COALESCE(amount,req_amount,0)),0) s FROM order_receipts WHERE order_id=%s AND id<>%s', [oid, skip])
     return float(row['s'] or 0) if row else 0.0
 
 
@@ -139,6 +142,23 @@ def _issue(rc, order, u, method, amount, purpose):
     return number
 
 
+def _issue_pdf_for_approval(rc, order, u, method, amount, purpose):
+    if not receipt_pdf_approval_table_exists():
+        raise AppError('The Order Receipt PDF approval database migration must be applied before generating receipts.')
+    number = 'RCT-' + str(int(rc['id'])).zfill(4)
+    filename = 'receipt-%d-%s.pdf' % (int(rc['id']), secrets.token_hex(6))
+    config.RECEIPT_DIR.mkdir(parents=True, exist_ok=True)
+    build_pdf(config.RECEIPT_DIR / filename, {
+        'number': number, 'date': php_date('d/m/Y', now()), 'method': method, 'amount': 'Rs. {:,.2f}'.format(float(amount)),
+        'party': _party_lines(order), 'purpose': purpose, 'company': config.COMPANY['name']
+    })
+    db.q('UPDATE order_receipts SET status=%s,receipt_no=%s,payment_method=%s,amount=%s,received_for=%s,generated_by=%s,generated_at=NOW(),pdf_file=%s WHERE id=%s',
+         ['generated', number, method, amount, purpose, u['id'], filename, rc['id']])
+    db.q("INSERT INTO order_receipt_pdf_approvals(receipt_id,status) VALUES (%s,'pending')", [rc['id']])
+    wf_log(order['id'], u, order['stage'], 'Receipt PDF ' + number + ' generated and sent for Admin/Finance approval.')
+    return number
+
+
 def receipt_action(action, u):
     if action == 'receipt_request':
         if u['role'] not in ('salesman', 'freelancer'):
@@ -159,9 +179,10 @@ def receipt_action(action, u):
             raise AppError('Amount cannot exceed the remaining balance of Rs. {:,.2f}.'.format(max(remaining, 0)))
         db.q('INSERT INTO order_receipts(order_id,requested_by,req_method,req_amount) VALUES (%s,%s,%s,%s)', [oid, u['id'], method, amount])
         rc = db.one('SELECT * FROM order_receipts WHERE id=%s FOR UPDATE', [db.insert_id()])
-        _issue(rc, order, u, method, amount, 'Order ' + order_label(oid))
+        _issue_pdf_for_approval(rc, order, u, method, amount, 'Order ' + order_label(oid))
         db.commit()
         session['back_to_order'] = oid
+        session['flash'] = 'Receipt PDF generated and sent to Admin and Finance for approval. It will appear in Order Receipts after approval.'
         return True
     if action == 'receipt_generate':
         if not finance_access(u):
@@ -196,24 +217,23 @@ def ctx_order_receipts(u, all_access):
     oid = to_int(request.args.get('order', 0))
     if oid:
         where.append('r.order_id=%d' % oid)
-    if receipt_pdf_approval_table_exists():
-        rows = db.rows(
-            'SELECT r.*,o.customer,o.phone,o.total,ru.name requester,ru.role requester_role,gu.name generator,au.name pdf_approver,pa.approved_role pdf_approved_role,pa.approved_at pdf_approved_at '
-            'FROM order_receipts r JOIN orders o ON o.id=r.order_id JOIN users ru ON ru.id=r.requested_by LEFT JOIN users gu ON gu.id=r.generated_by '
-            'LEFT JOIN order_receipt_pdf_approvals pa ON pa.receipt_id=r.id LEFT JOIN users au ON au.id=pa.approved_by '
-            'WHERE (' + ' AND '.join(where) + ") AND (r.status<>'generated' OR pa.status='approved') ORDER BY r.id DESC LIMIT 500")
+    if not receipt_pdf_approval_table_exists():
+        rows = []
     else:
         rows = db.rows(
-            'SELECT r.*,o.customer,o.phone,o.total,ru.name requester,ru.role requester_role,gu.name generator '
+            'SELECT r.*,o.customer,o.phone,o.total,ru.name requester,ru.role requester_role,gu.name generator,au.name pdf_approver,pa.status pdf_approval_status,pa.approved_role pdf_approved_role,pa.approved_at pdf_approved_at '
             'FROM order_receipts r JOIN orders o ON o.id=r.order_id JOIN users ru ON ru.id=r.requested_by LEFT JOIN users gu ON gu.id=r.generated_by '
-            'WHERE ' + ' AND '.join(where) + " AND r.status<>'generated' ORDER BY r.id DESC LIMIT 500")
+            'JOIN order_receipt_pdf_approvals pa ON pa.receipt_id=r.id JOIN users au ON au.id=pa.approved_by '
+            "WHERE (" + ' AND '.join(where) + ") AND r.status='generated' AND r.pdf_file IS NOT NULL AND r.pdf_file<>'' "
+            "AND pa.status='approved' AND pa.approved_by IS NOT NULL AND pa.approved_role IN ('admin','finance') AND BINARY au.role=BINARY pa.approved_role "
+            'ORDER BY r.id DESC LIMIT 500')
     summary = None
     if oid and rows:
-        approved = sum(float(r['amount'] or 0) for r in rows if r['status'] == 'generated')
-        pending = sum(float(r['req_amount'] or 0) for r in rows if r['status'] != 'generated')
+        approved = sum(float(r['amount'] or 0) for r in rows)
         total = float(rows[0]['total'] or 0)
-        summary = {'order_id': oid, 'total': total, 'approved': approved, 'pending': pending, 'balance': max(round(total - approved - pending, 2), 0)}
+        summary = {'order_id': oid, 'total': total, 'approved': approved, 'pending': 0, 'balance': max(round(total - approved, 2), 0)}
     return {'receipts': rows, 'rc_summary': summary, 'rc_methods': METHODS}
+
 
 
 def receipt_file():
@@ -231,9 +251,11 @@ def receipt_file():
         owner('orders', rc['order_id'], u)
         if rc['status'] != 'generated' or not rc['pdf_file']:
             raise AppError('Receipt unavailable.')
-        if not receipt_pdf_approval_table_exists():
-            raise AppError('Receipt PDF approval is unavailable until the approval database is installed.')
-        approval = db.one('SELECT status FROM order_receipt_pdf_approvals WHERE receipt_id=%s', [rc['id']])
+        approval = db.one("SELECT pa.status,pa.approved_by,pa.approved_role,pa.approved_at,au.role actual_approver_role FROM order_receipt_pdf_approvals pa JOIN users au ON au.id=pa.approved_by WHERE pa.receipt_id=%s", [rc['id']])
+        if (not approval or approval['status'] != 'approved' or not approval['approved_by']
+                or approval['approved_role'] not in ('admin', 'finance')
+                or approval['actual_approver_role'] != approval['approved_role'] or not approval['approved_at']):
+            raise AppError('Receipt PDF is awaiting Admin or Finance approval.')
         if not approval or approval['status'] != 'approved':
             raise AppError('Receipt PDF is awaiting Admin or Finance approval.')
         path = config.RECEIPT_DIR / re.split(r'[\\/]', rc['pdf_file'])[-1]

@@ -50,11 +50,12 @@ def approval_items(u):
                           'confirm': 'Approve receipt of ' + _money(r['req_amount']) + ' for order ' + order_label(r['order_id']) + '?'})
     if receipt_pdf_approval_table_exists():
         for r in db.rows(
-                "SELECT pa.receipt_id,pa.requested_at,r.order_id,r.receipt_no,r.amount,r.payment_method,o.customer,gu.name requester "
-                "FROM order_receipt_pdf_approvals pa JOIN order_receipts r ON r.id=pa.receipt_id "
+                "SELECT r.id receipt_id,pa.requested_at,r.order_id,r.receipt_no,r.amount,r.payment_method,o.customer,gu.name requester "
+                "FROM order_receipts r JOIN order_receipt_pdf_approvals pa ON pa.receipt_id=r.id "
                 "JOIN orders o ON o.id=r.order_id LEFT JOIN users gu ON gu.id=r.generated_by "
-                "WHERE pa.status='pending' ORDER BY pa.requested_at DESC LIMIT 100"):
-            items.append({'type': 'receipt_pdf', 'id': int(r['receipt_id']), 'title': 'Order receipt PDF approval',
+                "WHERE r.status='generated' AND r.pdf_file IS NOT NULL AND r.pdf_file<>'' AND pa.status='pending' "
+                "ORDER BY pa.requested_at DESC LIMIT 100"):
+            items.append({'type': 'receipt_pdf', 'id': int(r['receipt_id']), 'order_id': int(r['order_id']), 'title': 'Order receipt PDF approval',
                           'subject': str(r['receipt_no'] or ('Receipt #' + str(r['receipt_id']))) + ' · ' + str(r['customer'] or '-'),
                           'meta': 'Order ' + order_label(r['order_id']) + ' · ' + str(r['payment_method'] or '') + ' · ' + _money(r['amount']),
                           'by': r['requester'] or '', 'at': _stamp(r['requested_at']), 'sort': str(r['requested_at'] or ''),
@@ -62,6 +63,7 @@ def approval_items(u):
                           'confirm': 'Approve generated receipt PDF ' + str(r['receipt_no'] or r['receipt_id']) + ' for order ' + order_label(r['order_id']) + '?'})
     items.sort(key=lambda x: x['sort'], reverse=True)
     return items
+
 
 
 def approval_count(u):
@@ -107,9 +109,12 @@ def approvals_act():
             if decision not in ('approve', 'reject'):
                 raise AppError('Invalid receipt PDF approval decision.')
             db.begin()
+            receipt = db.one("SELECT id FROM order_receipts WHERE id=%s AND status='generated' AND pdf_file IS NOT NULL AND pdf_file<>'' FOR UPDATE", [rid])
+            if not receipt:
+                raise AppError('Generated receipt PDF not found.')
             approval = db.one('SELECT * FROM order_receipt_pdf_approvals WHERE receipt_id=%s FOR UPDATE', [rid])
             if not approval:
-                raise AppError('Receipt PDF approval request not found.')
+                raise AppError('Receipt PDF approval request does not exist. Legacy receipts without an explicit approval request cannot be approved.')
             if approval['status'] != 'pending':
                 raise AppError('Receipt PDF approval has already been decided.')
             if decision == 'approve':

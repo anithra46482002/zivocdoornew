@@ -137,7 +137,7 @@ function render(){
  const n=items.length;
  badge.textContent=n>99?'99+':String(n);badge.hidden=n<1;
  total.textContent=n?n+' pending':'';
- list.innerHTML=n?items.map((it,i)=>'<div class="apv-item"><div class="apv-body"><span class="apv-kind">'+esc(it.title)+'</span><strong>'+esc(it.subject)+'</strong><span class="muted">'+esc(it.meta)+'</span><span class="muted">'+(it.by?'By '+esc(it.by)+' · ':'')+esc(it.at)+'</span></div>'+(it.type==='receipt_pdf'?'<button type="button" class="qt-btn-primary apv-ok" data-apv-i="'+i+'" data-apv-decision="approve">Yes / Approve</button><button type="button" class="qt-btn-ghost apv-reject" data-apv-i="'+i+'" data-apv-decision="reject">No / Reject</button>':'<button type="button" class="qt-btn-primary apv-ok" data-apv-i="'+i+'" data-apv-decision="approve">Approve</button>')+'<a class="apv-view" href="'+esc(it.url)+'">View</a></div>').join(''):'<p class="apv-empty muted">No pending approvals.</p>';
+ list.innerHTML=n?items.map((it,i)=>'<div class="apv-item"><div class="apv-body"><span class="apv-kind">'+esc(it.title)+'</span><strong>'+esc(it.subject)+'</strong><span class="muted">'+esc(it.meta)+'</span><span class="muted">'+(it.by?'By '+esc(it.by)+' · ':'')+esc(it.at)+'</span></div><div class="apv-actions">'+(it.type==='receipt_pdf'?'<button type="button" class="qt-btn-primary apv-ok" data-apv-i="'+i+'" data-apv-decision="approve">Yes / Approve</button><button type="button" class="qt-btn-ghost apv-reject" data-apv-i="'+i+'" data-apv-decision="reject">No / Reject</button>':'<button type="button" class="qt-btn-primary apv-ok" data-apv-i="'+i+'" data-apv-decision="approve">Approve</button>')+'<a class="apv-view" href="'+esc(it.url)+'">View</a></div></div>').join(''):'<p class="apv-empty muted">No pending approvals.</p>';
 }
 async function load(){
  try{
@@ -166,13 +166,17 @@ ok.addEventListener('click',async()=>{
   const r=await fetch('/approvals-act',{method:'POST',body:new URLSearchParams({csrf:root.dataset.csrf,type:pending.type,id:pending.id,decision:pendingDecision}),headers:{Accept:'application/json'},credentials:'same-origin'});
   const d=await r.json().catch(()=>({}));
   if(r.ok&&d.ok){
-   items=d.items||[];render();dlg.close();pending=null;
+   items=d.items||[];render();dlg.close();
+   if(pending.type==='receipt_pdf'&&pendingDecision==='approve'){const orderId=pending.order_id;pending=null;location.href='?page=order_receipts'+(orderId?'&order='+encodeURIComponent(orderId):'');return;}
+   pending=null;
    if(refreshPages.includes(new URLSearchParams(location.search).get('page')||'home'))location.reload();
   }else{err.textContent=d.error||'Could not save approval decision.';err.hidden=false;ok.disabled=false;ok.textContent=pendingDecision==='reject'?'Reject':'Approve';load();}
  }catch(e){err.textContent='Network error. Try again.';err.hidden=false;ok.disabled=false;ok.textContent=pendingDecision==='reject'?'Reject':'Approve';}
  busy=false;
 });
-setInterval(()=>{if(!document.hidden&&!busy)load();},30000);
+load();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)load();});
+setInterval(()=>{if(!document.hidden&&!busy)load();},10000);
 })();
 
 (function(){
