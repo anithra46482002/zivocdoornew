@@ -33,7 +33,7 @@ def approval_items(u):
     if u['role'] == 'admin':
         for r in db.rows(
                 "SELECT o.id,o.customer,o.total,o.created_at,su.name requester FROM orders o LEFT JOIN users su ON su.id=o.salesman_id "
-                "WHERE o.approval_status='awaiting' ORDER BY o.id DESC LIMIT 100"):
+                "WHERE o.approval_status IN ('awaiting','erp_pending') ORDER BY o.id DESC LIMIT 100"):
             items.append({'type': 'order', 'id': int(r['id']), 'title': 'Convert to order approval',
                           'subject': order_label(r['id']) + ' · ' + str(r['customer'] or '-'),
                           'meta': _money(r['total']),
@@ -85,6 +85,9 @@ def approvals_act():
         elif kind == 'order':
             data['order_id'] = str(rid)
             done = qt_action('qt_approve', u)
+        elif kind == 'order_reject':
+            data['order_id'] = str(rid)
+            done = qt_action('qt_reject', u)
         elif kind == 'receipt':
             rc = db.one('SELECT * FROM order_receipts WHERE id=%s', [rid])
             if not rc:

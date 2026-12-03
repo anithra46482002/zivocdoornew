@@ -208,7 +208,7 @@ def ctx_orders(u, all_access):
         plain = []
         for value in stage:
             if value == 'awaiting_approval':
-                conds.append("o.approval_status='awaiting'")
+                conds.append("o.approval_status IN ('awaiting','erp_pending')")
             elif value == 'approved':
                 conds.append("(o.approval_status='approved' AND o.stage='order')")
             elif value == 'order':
@@ -262,7 +262,7 @@ def ctx_orders(u, all_access):
         index = keys.index(row['stage']) if row['stage'] in keys else 0
         row['progress'] = int(round((index + 1) * 100 / len(keys)))
         row['verified'] = row['stage'] in ('verified', 'production')
-        if row.get('approval_status') == 'awaiting':
+        if row.get('approval_status') in ('awaiting', 'erp_pending'):
             row['operation'] = 'Awaiting for approval'
         elif row.get('approval_status') == 'approved' and row['stage'] == 'order':
             row['operation'] = 'Approved'

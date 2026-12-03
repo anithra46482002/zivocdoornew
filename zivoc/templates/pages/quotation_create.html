@@ -1,4 +1,5 @@
 <div class="page-heading{{ ' ph-order' if order_view else '' }}"><div><h1>{{ order_no(edit['order']) if order_view else (edit['voucher'] if edit else 'Create Quotation') }}{% if order_view and edit and edit['approval_status'] == 'approved' %}<img class="zf-verified" src="/assets/zv-veri.png" alt="Verified" title="Order approved">{% endif %}</h1>{% if order_view %}<p class="zf-order-id">Order ID : <strong>{{ order_no(edit['order']) }}</strong>{% if edit['approval_status'] == 'approved' %}<img class="zf-verified" src="/assets/zv-veri.png" alt="Verified" title="Order approved">{% endif %}</p>{% endif %}</div>{% if order_view %}<a href="?page=orders">My Orders →</a>{% else %}<a href="?page=quotations">Quotation Details →</a>{% endif %}</div>
+{% if order_view and u['role'] == 'admin' and edit['approval_status'] in ('awaiting', 'erp_pending') %}<div class="qt-approval-actions"><button type="button" class="qt-btn-primary" data-qt-open="qt-approve-dialog">{{ 'Review and approve / create ERPNext order' if edit['approval_status'] == 'erp_pending' else 'Approve' }}</button>{% if edit['approval_status'] == 'erp_pending' %}<button type="button" class="qt-btn-ghost" data-qt-open="qt-reject-dialog">Reject</button>{% endif %}</div>{% endif %}
 {% if not wf_can_edit(u) and not order_view %}<p class="notice">Sales or admin access is required to create a quotation.</p>
 {% elif edit_error %}<p class="notice error">{{ edit_error }}</p>
 {% else %}
@@ -64,14 +65,25 @@
 <p class="qt-voucher">Voucher No : <strong>{{ edit['voucher'] }}</strong></p>
 <div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">Yes, convert</button></div>
 </form></dialog>
-{% endif %}
-{% if order_view and u['role'] == 'admin' and edit['approval_status'] == 'awaiting' %}<dialog class="qt-dialog" id="qt-approve-dialog" aria-labelledby="qt-approve-title">
+{% if order_view and u['role'] == 'admin' and edit['approval_status'] in ('awaiting', 'erp_pending') %}
+<dialog class="qt-dialog" id="qt-approve-dialog" aria-labelledby="qt-approve-title">
 <form method="post" class="qt-dialog-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="qt_approve"><input type="hidden" name="order_id" value="{{ edit['order']['id'] }}">
 <div class="qt-dialog-head"><h3 id="qt-approve-title">Approve order</h3><button type="button" class="qt-dialog-x" data-qt-close aria-label="Close">✕</button></div>
-<p class="qt-confirm-text">Are you sure you want to approve this order?</p>
+<p class="qt-confirm-text">{% if edit['approval_status'] == 'erp_pending' %}Approve this quotation and create its Sales Order in ERPNext?{% else %}Are you sure you want to approve this order?{% endif %}</p>
 <p class="qt-voucher">Order No : <strong>{{ order_no(edit['order']) }}</strong></p>
-<div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">Yes, approve</button></div>
-</form></dialog>{% endif %}
+<div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">{% if edit['approval_status'] == 'erp_pending' %}Approve and create ERPNext order{% else %}Yes, approve{% endif %}</button></div>
+</form></dialog>
+{% if edit['approval_status'] == 'erp_pending' %}
+<dialog class="qt-dialog" id="qt-reject-dialog" aria-labelledby="qt-reject-title">
+<form method="post" class="qt-dialog-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="qt_reject"><input type="hidden" name="order_id" value="{{ edit['order']['id'] }}">
+<div class="qt-dialog-head"><h3 id="qt-reject-title">Reject conversion</h3><button type="button" class="qt-dialog-x" data-qt-close aria-label="Close">✕</button></div>
+<p class="qt-confirm-text">Reject this quotation-to-order request? ERPNext will not be contacted.</p>
+<p class="qt-voucher">Order No : <strong>{{ order_no(edit['order']) }}</strong></p>
+<div class="qt-dialog-foot"><button type="button" class="qt-btn-ghost" data-qt-close>Cancel</button><button type="submit" class="qt-btn-primary">Reject request</button></div>
+</form></dialog>
+{% endif %}
+{% endif %}
+{% endif %}
 {% if order_view and u['role'] in ('salesman', 'freelancer') and rc_remaining > 0 %}<dialog class="qt-dialog" id="qt-receipt-request-dialog" aria-labelledby="qt-receipt-request-title">
 {{ start_form("receipt_request", "qt-dialog-form") }}<input type="hidden" name="order_id" value="{{ edit['order']['id'] }}">
 <div class="qt-dialog-head"><h3 id="qt-receipt-request-title">Generate receipt</h3><button type="button" class="qt-dialog-x" data-qt-close aria-label="Close">&#10005;</button></div>

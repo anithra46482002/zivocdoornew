@@ -132,6 +132,8 @@ def qt_action(action, u):
         return _qt_duplicate(u)
     if action == 'qt_approve':
         return _qt_approve(u)
+    if action == 'qt_reject':
+        return _qt_reject(u)
 
     if action != 'qt_create':
         return False
@@ -483,11 +485,12 @@ def _qt_convert(u):
     covered = {int(r['order_item_id']) for r in db.rows('SELECT order_item_id FROM wf_measurements WHERE order_id=%s AND active=1', [oid])}
     if not _survey_done(survey) or any(int(i['id']) not in covered for i in wf_items(oid)):
         raise AppError('Complete the door survey for all items before converting to an order.')
-    push_sales_order(oid, u['role'])
+    if order.get('approval_status') in ('awaiting', 'approved') or order.get('erp_sales_order'):
+        raise AppError('This quotation already has an order conversion request.')
     db.q('UPDATE wf_quotations SET converted_at=NOW() WHERE id=%s', [quote['id']])
     record_pending(order)
-    db.q("UPDATE orders SET total=%s,stage='order',approval_status='awaiting',approved_by=NULL,approved_at=NULL WHERE id=%s", [quote['grand_total'], oid])
-    wf_log(oid, u, 'order', 'Quotation ' + 'ZIV-Q-' + str(quote['quote_date'])[:4] + '-' + str(int(quote['id'])).zfill(5) + ' converted to order.')
+    db.q("UPDATE orders SET total=%s,stage='order',approval_status='erp_pending',approved_by=NULL,approved_at=NULL WHERE id=%s", [quote['grand_total'], oid])
+    wf_log(oid, u, 'order', 'Quotation ' + 'ZIV-Q-' + str(quote['quote_date'])[:4] + '-' + str(int(quote['id'])).zfill(5) + ' converted to order and submitted for admin approval.')
     db.commit()
     session['go_orders'] = 1
     return True
@@ -500,10 +503,36 @@ def _qt_approve(u):
     order = db.one('SELECT * FROM orders WHERE id=%s FOR UPDATE', [oid])
     if not order:
         raise AppError('Order unavailable.')
-    if order.get('approval_status') != 'awaiting':
+    status = order.get('approval_status')
+    if status not in ('awaiting', 'erp_pending'):
         raise AppError('This order is not awaiting approval.')
-    db.q("UPDATE orders SET approval_status='approved',approved_by=%s,approved_at=NOW() WHERE id=%s AND approval_status='awaiting'", [u['id'], oid])
-    wf_log(oid, u, order['stage'], 'Order approved by ' + str(u['name']) + '.')
+    if status == 'erp_pending':
+        if order.get('erp_sales_order'):
+            raise AppError('An ERPNext sales order already exists for this request.')
+        sales_user = db.one('SELECT role FROM users WHERE id=%s', [order['salesman_id']]) or {}
+        push_sales_order(oid, sales_user.get('role'))
+        db.q("UPDATE orders SET approval_status='approved',approved_by=%s,approved_at=NOW() WHERE id=%s AND approval_status='erp_pending'", [u['id'], oid])
+        wf_log(oid, u, order['stage'], 'Order approved and created in ERPNext by ' + str(u['name']) + '.')
+    else:
+        db.q("UPDATE orders SET approval_status='approved',approved_by=%s,approved_at=NOW() WHERE id=%s AND approval_status='awaiting'", [u['id'], oid])
+        wf_log(oid, u, order['stage'], 'Order approved by ' + str(u['name']) + '.')
+    db.commit()
+    return True
+
+
+def _qt_reject(u):
+    require_admin(u)
+    oid = wf_id('order_id')
+    db.begin()
+    order = db.one('SELECT * FROM orders WHERE id=%s FOR UPDATE', [oid])
+    if not order:
+        raise AppError('Order unavailable.')
+    if order.get('approval_status') != 'erp_pending':
+        raise AppError('This order conversion is not awaiting admin approval.')
+    if order.get('erp_sales_order'):
+        raise AppError('An ERPNext sales order already exists for this request.')
+    db.q("UPDATE orders SET approval_status='rejected',approved_by=%s,approved_at=NOW() WHERE id=%s AND approval_status='awaiting'", [u['id'], oid])
+    wf_log(oid, u, order['stage'], 'Order conversion rejected by ' + str(u['name']) + '.')
     db.commit()
     return True
 
