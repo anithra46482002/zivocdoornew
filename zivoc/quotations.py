@@ -485,7 +485,7 @@ def _qt_convert(u):
     covered = {int(r['order_item_id']) for r in db.rows('SELECT order_item_id FROM wf_measurements WHERE order_id=%s AND active=1', [oid])}
     if not _survey_done(survey) or any(int(i['id']) not in covered for i in wf_items(oid)):
         raise AppError('Complete the door survey for all items before converting to an order.')
-    if order.get('approval_status') in ('awaiting', 'approved') or order.get('erp_sales_order'):
+    if order.get('approval_status') in ('awaiting', 'erp_pending', 'approved') or order.get('erp_sales_order'):
         raise AppError('This quotation already has an order conversion request.')
     db.q('UPDATE wf_quotations SET converted_at=NOW() WHERE id=%s', [quote['id']])
     record_pending(order)
@@ -531,7 +531,7 @@ def _qt_reject(u):
         raise AppError('This order conversion is not awaiting admin approval.')
     if order.get('erp_sales_order'):
         raise AppError('An ERPNext sales order already exists for this request.')
-    db.q("UPDATE orders SET approval_status='rejected',approved_by=%s,approved_at=NOW() WHERE id=%s AND approval_status='awaiting'", [u['id'], oid])
+    db.q("UPDATE orders SET approval_status='rejected',approved_by=%s,approved_at=NOW() WHERE id=%s AND approval_status='erp_pending'", [u['id'], oid])
     wf_log(oid, u, order['stage'], 'Order conversion rejected by ' + str(u['name']) + '.')
     db.commit()
     return True
