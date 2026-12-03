@@ -35,7 +35,7 @@ from .workflow import (WF_MEASURES, wf_can_edit, wf_date, wf_items, wf_label, wf
                        wf_ready, wf_survey)
 
 ALLOWED_PAGES = ('home', 'leads', 'lead', 'customers', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'checkout',
-                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'payables_salary', 'payables_commission', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'sales_orders', 'sales_invoices', 'sales_invoice', 'permission_manager')
+                 'calendar', 'salary', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'survey_all', 'order_forms', 'door_handles', 'commission_schemes', 'payables_salary', 'payables_commission', 'deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'order_receipts', 'sales_orders', 'sales_invoices', 'sales_invoice', 'permission_manager', 'tasks', 'task_create', 'task')
 NAV = (('home', 'Overview'), ('leads', 'Leads'), ('orders', 'My Orders'), ('quotations', 'Quotation'),
        ('delivery', 'Delivery'), ('vehicles', 'Vehicle management'), ('products', 'Products'), ('reminders', 'Follow-ups'), ('attendance', 'Attendance'), ('salary', 'Salary & advances'), ('commissions', 'Wallet'))
 FREELANCER_HIDDEN = ('attendance', 'calendar')
@@ -920,6 +920,9 @@ def build_context(u, page):
         ctx.update(ctx_leaderboard(u))
     elif page == 'team':
         ctx.update(ctx_team(u))
+    elif page in ('tasks', 'task_create', 'task'):
+        from .tasks import context as task_context
+        ctx.update(task_context(page, u))
     elif page == 'quotation_create':
         ctx.update(ctx_quotation_create(u, all_access))
         ctx.update(delivery_dialog_ctx(u))
@@ -967,6 +970,10 @@ def index():
     if page not in ALLOWED_PAGES:
         page = 'home'
     if page in ('team', 'commission_schemes') and (not u or u['role'] not in ('admin', 'hr')):
+        page = 'home'
+    if page == 'task_create' and (not u or u['role'] != 'admin'):
+        page = 'home'
+    if page in ('tasks', 'task') and (not u or u['role'] not in ('admin', 'salesman', 'freelancer')):
         page = 'home'
     if page in ('deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'permission_manager') and (not u or u['role'] != 'admin'):
         page = 'home'

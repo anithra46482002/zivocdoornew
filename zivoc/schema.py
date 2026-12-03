@@ -351,6 +351,10 @@ def pwd_ensure():
         db.q('ALTER TABLE login_attempts ADD COLUMN login VARCHAR(190) NULL, ADD KEY login_attempt (login, attempted_at)')
 
 
+def task_ensure():
+    from .tasks import ensure as tasks_ensure
+    tasks_ensure()
+
 def ensure_all():
 
     if _ready['done']:
@@ -389,6 +393,7 @@ def ensure_all():
         invoice_ensure()
         from .leadcrm import ensure as crm_ensure
         crm_ensure()
+        task_ensure()
 
         _ready['done'] = True
 

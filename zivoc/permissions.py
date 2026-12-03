@@ -13,6 +13,7 @@ OPTIONS = (
     ('leads', 'Leads', 'leads', EVERYONE),
     ('customers', 'Customers', 'profile', EVERYONE),
     ('quotations', 'Quotation', 'quotations', EVERYONE),
+    ('tasks', 'Tasks', 'orders', ('admin', 'salesman', 'freelancer')),
     ('orders', 'My Orders', 'orders', EVERYONE),
     ('order_receipts', 'Order receipts', 'file', ('salesman', 'freelancer', 'finance', 'admin')),
     # ('sales_orders', 'Sales Order', 'orders', ('salesman', 'freelancer', 'finance', 'admin')),

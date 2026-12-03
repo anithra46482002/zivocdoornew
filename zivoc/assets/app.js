@@ -434,3 +434,50 @@ document.addEventListener('change',event=>{
   records.forEach(record=>{const role=normalize(record.dataset.teamRole);record.hidden=selected!=="all"&&role!==normalize(selected);});
  }));
 })();
+
+
+// Tasks searchable multi-select controls with removable chips.
+(function(){
+ [['task-assignees','Select Sales Executive'],['task-customers','Select Related Customers']].forEach(([selectId,placeholder])=>{
+  const select=document.getElementById(selectId);
+  if(!select||select.dataset.enhanced==='1')return;
+  select.dataset.enhanced='1';
+  const wrap=document.createElement('div');wrap.className='task-multi';
+  const trigger=document.createElement('div');trigger.className='task-multi-control';trigger.setAttribute('role','combobox');trigger.setAttribute('aria-expanded','false');
+  const chips=document.createElement('div');chips.className='task-multi-chips';
+  const input=document.createElement('input');input.type='text';input.className='task-multi-search';input.placeholder=placeholder;input.autocomplete='off';input.setAttribute('aria-label',placeholder);
+  const arrow=document.createElement('span');arrow.className='task-multi-arrow';arrow.textContent='⌄';
+  trigger.append(chips,input,arrow);
+  const menu=document.createElement('div');menu.className='task-multi-menu';menu.hidden=true;menu.setAttribute('role','listbox');menu.setAttribute('aria-multiselectable','true');
+  select.parentNode.insertBefore(wrap,select);wrap.append(trigger,menu,select);select.hidden=true;
+  const options=Array.from(select.options);
+  function filter(){
+   const query=input.value.trim().toLowerCase();menu.replaceChildren();let shown=0;
+   options.forEach(option=>{
+    if(!option.textContent.toLowerCase().includes(query))return;shown++;
+    const item=document.createElement('button');item.type='button';item.className='task-multi-option'+(option.selected?' selected':'');item.setAttribute('role','option');item.setAttribute('aria-selected',option.selected?'true':'false');
+    const label=document.createElement('span');label.textContent=option.textContent;const check=document.createElement('span');check.className='task-multi-check';check.textContent=option.selected?'✓':'';
+    item.append(label,check);item.addEventListener('click',()=>{option.selected=!option.selected;render();input.focus();});menu.append(item);
+   });
+   if(!shown){const empty=document.createElement('div');empty.className='task-multi-empty';empty.textContent='No matching options';menu.append(empty);}
+  }
+  function render(){
+   chips.replaceChildren();
+   options.filter(o=>o.selected).forEach(option=>{
+    const chip=document.createElement('span');chip.className='task-multi-chip';const label=document.createElement('span');label.textContent=option.textContent;
+    const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Remove '+option.textContent);
+    remove.addEventListener('click',e=>{e.stopPropagation();option.selected=false;render();select.dispatchEvent(new Event('change',{bubbles:true}));});
+    chip.append(label,remove);chips.append(chip);
+   });
+   if(!chips.children.length){const hint=document.createElement('span');hint.className='task-multi-placeholder';hint.textContent=placeholder;chips.append(hint);}
+   filter();
+  }
+  function open(){menu.hidden=false;trigger.classList.add('is-open');trigger.setAttribute('aria-expanded','true');filter();}
+  function close(){menu.hidden=true;trigger.classList.remove('is-open');trigger.setAttribute('aria-expanded','false');}
+  input.addEventListener('focus',open);input.addEventListener('input',()=>{open();filter();});
+  trigger.addEventListener('click',e=>{if(e.target.closest('button'))return;open();input.focus();});
+  input.addEventListener('keydown',e=>{if(e.key==='Escape'){close();input.blur();}else if(e.key==='Enter'){e.preventDefault();const first=menu.querySelector('.task-multi-option');if(first)first.click();}});
+  document.addEventListener('click',e=>{if(!wrap.contains(e.target))close();});
+  select.addEventListener('change',render);render();
+ });
+})();

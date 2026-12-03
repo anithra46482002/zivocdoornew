@@ -30,11 +30,12 @@ from .erpsales import order_assign, so_assign, so_delete
 from .stocks import FILTER_KEYS, stock_action
 from .uploads import image_info, read_upload
 from .workflow import wf_action, wf_production_gate, wf_survey
+from .tasks import action as task_action
 
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 SAVE_FORM_ACTIONS = ('wf_survey', 'wf_quote', 'qt_create', 'qt_update', 'lead', 'lead_update')
 PAGES = ('home', 'leads', 'lead', 'customers', 'lead_create', 'orders', 'order', 'products', 'profile', 'team', 'attendance', 'commissions', 'reminders', 'calendar',
-         'salary', 'checkout', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'payables_salary', 'payables_commission', 'deletion_logs', 'stocks', 'delivery', 'vehicles', 'order_receipts', 'sales_orders', 'sales_invoices', 'sales_invoice', 'permission_manager')
+         'salary', 'checkout', 'quotations', 'quotation_create', 'quote_templates', 'survey', 'order_forms', 'door_handles', 'commission_schemes', 'payables_salary', 'payables_commission', 'deletion_logs', 'stocks', 'delivery', 'vehicles', 'order_receipts', 'sales_orders', 'sales_invoices', 'sales_invoice', 'permission_manager', 'tasks', 'task_create', 'task')
 MONTH_RE = re.compile(r'^20[0-9]{2}-(0[1-9]|1[0-2])$')
 
 
@@ -499,7 +500,7 @@ def _dispatch(action, u):
         raise AppError('Set a new password before continuing.')
     if u['role'] == 'freelancer' and action in ('attendance', 'leave_request', 'workdays'):
         raise AppError('Attendance is not available for freelancers.')
-    if deletion_action(action, u) or qt_action(action, u) or dh_action(action, u) or stock_action(action, u) or wf_action(action, u) or hr_action(action, u) or delivery_action(action, u) or vehicle_action(action, u) or receipt_action(action, u) or invoice_action(action, u) or permission_action(action, u) or payables_action(action, u) or lead_action(action, u):
+    if task_action(action, u) or deletion_action(action, u) or qt_action(action, u) or dh_action(action, u) or stock_action(action, u) or wf_action(action, u) or hr_action(action, u) or delivery_action(action, u) or vehicle_action(action, u) or receipt_action(action, u) or invoice_action(action, u) or permission_action(action, u) or payables_action(action, u) or lead_action(action, u):
         session['flash'] = 'Saved successfully.'
         return
     if action == 'logout':
