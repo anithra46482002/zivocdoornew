@@ -1,0 +1,13 @@
+-- Manual migration: post-generation Admin OR Finance approval for Order Receipt PDFs.
+-- Apply only after explicit approval; application startup does not run this file.
+CREATE TABLE IF NOT EXISTS order_receipt_pdf_approvals (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    receipt_id INT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    requested_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    approved_by INT NULL,
+    approved_role VARCHAR(20) NULL,
+    approved_at DATETIME NULL,
+    UNIQUE KEY uq_receipt_pdf_approval_receipt (receipt_id),
+    KEY idx_receipt_pdf_approval_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

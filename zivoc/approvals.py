@@ -7,7 +7,7 @@ from .core import AppError, hash_equals, post
 from .helpers import csrf_token, finance_access, order_label, user
 from .invoices import invoice_action
 from .quotations import qt_action
-from .receipts import receipt_action
+from .receipts import receipt_action, receipt_pdf_approval_table_exists
 
 
 def _money(value):
@@ -48,6 +48,18 @@ def approval_items(u):
                           'meta': str(r['req_method'] or '') + ' · ' + _money(r['req_amount']),
                           'by': r['requester'] or '', 'at': _stamp(r['requested_at']), 'sort': str(r['requested_at'] or ''), 'url': '?page=quotation_create&id=' + str(int(r['order_id'])) + '&view=order',
                           'confirm': 'Approve receipt of ' + _money(r['req_amount']) + ' for order ' + order_label(r['order_id']) + '?'})
+    if receipt_pdf_approval_table_exists():
+        for r in db.rows(
+                "SELECT pa.receipt_id,pa.requested_at,r.order_id,r.receipt_no,r.amount,r.payment_method,o.customer,gu.name requester "
+                "FROM order_receipt_pdf_approvals pa JOIN order_receipts r ON r.id=pa.receipt_id "
+                "JOIN orders o ON o.id=r.order_id LEFT JOIN users gu ON gu.id=r.generated_by "
+                "WHERE pa.status='pending' ORDER BY pa.requested_at DESC LIMIT 100"):
+            items.append({'type': 'receipt_pdf', 'id': int(r['receipt_id']), 'title': 'Order receipt PDF approval',
+                          'subject': str(r['receipt_no'] or ('Receipt #' + str(r['receipt_id']))) + ' · ' + str(r['customer'] or '-'),
+                          'meta': 'Order ' + order_label(r['order_id']) + ' · ' + str(r['payment_method'] or '') + ' · ' + _money(r['amount']),
+                          'by': r['requester'] or '', 'at': _stamp(r['requested_at']), 'sort': str(r['requested_at'] or ''),
+                          'url': '?page=quotation_create&id=' + str(int(r['order_id'])) + '&view=order',
+                          'confirm': 'Approve generated receipt PDF ' + str(r['receipt_no'] or r['receipt_id']) + ' for order ' + order_label(r['order_id']) + '?'})
     items.sort(key=lambda x: x['sort'], reverse=True)
     return items
 
@@ -88,6 +100,19 @@ def approvals_act():
         elif kind == 'order_reject':
             data['order_id'] = str(rid)
             done = qt_action('qt_reject', u)
+        elif kind == 'receipt_pdf':
+            if u['role'] not in ('admin', 'finance'):
+                raise AppError('Admin or Finance approval required.')
+            db.begin()
+            approval = db.one('SELECT * FROM order_receipt_pdf_approvals WHERE receipt_id=%s FOR UPDATE', [rid])
+            if not approval:
+                raise AppError('Receipt PDF approval request not found.')
+            if approval['status'] != 'pending':
+                raise AppError('Receipt PDF has already been approved.')
+            db.q("UPDATE order_receipt_pdf_approvals SET status='approved',approved_by=%s,approved_role=%s,approved_at=NOW() WHERE receipt_id=%s AND status='pending'",
+                 [u['id'], u['role'], rid])
+            db.commit()
+            done = True
         elif kind == 'receipt':
             rc = db.one('SELECT * FROM order_receipts WHERE id=%s', [rid])
             if not rc:
