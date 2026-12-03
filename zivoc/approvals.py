@@ -103,14 +103,20 @@ def approvals_act():
         elif kind == 'receipt_pdf':
             if u['role'] not in ('admin', 'finance'):
                 raise AppError('Admin or Finance approval required.')
+            decision = request.form.get('decision', 'approve').strip().lower()
+            if decision not in ('approve', 'reject'):
+                raise AppError('Invalid receipt PDF approval decision.')
             db.begin()
             approval = db.one('SELECT * FROM order_receipt_pdf_approvals WHERE receipt_id=%s FOR UPDATE', [rid])
             if not approval:
                 raise AppError('Receipt PDF approval request not found.')
             if approval['status'] != 'pending':
-                raise AppError('Receipt PDF has already been approved.')
-            db.q("UPDATE order_receipt_pdf_approvals SET status='approved',approved_by=%s,approved_role=%s,approved_at=NOW() WHERE receipt_id=%s AND status='pending'",
-                 [u['id'], u['role'], rid])
+                raise AppError('Receipt PDF approval has already been decided.')
+            if decision == 'approve':
+                db.q("UPDATE order_receipt_pdf_approvals SET status='approved',approved_by=%s,approved_role=%s,approved_at=NOW() WHERE receipt_id=%s AND status='pending'",
+                     [u['id'], u['role'], rid])
+            else:
+                db.q("UPDATE order_receipt_pdf_approvals SET status='rejected' WHERE receipt_id=%s AND status='pending'", [rid])
             db.commit()
             done = True
         elif kind == 'receipt':

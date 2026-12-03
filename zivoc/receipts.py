@@ -206,7 +206,7 @@ def ctx_order_receipts(u, all_access):
         rows = db.rows(
             'SELECT r.*,o.customer,o.phone,o.total,ru.name requester,ru.role requester_role,gu.name generator '
             'FROM order_receipts r JOIN orders o ON o.id=r.order_id JOIN users ru ON ru.id=r.requested_by LEFT JOIN users gu ON gu.id=r.generated_by '
-            'WHERE ' + ' AND '.join(where) + ' ORDER BY r.id DESC LIMIT 500')
+            'WHERE ' + ' AND '.join(where) + " AND r.status<>'generated' ORDER BY r.id DESC LIMIT 500")
     summary = None
     if oid and rows:
         approved = sum(float(r['amount'] or 0) for r in rows if r['status'] == 'generated')
@@ -231,10 +231,11 @@ def receipt_file():
         owner('orders', rc['order_id'], u)
         if rc['status'] != 'generated' or not rc['pdf_file']:
             raise AppError('Receipt unavailable.')
-        if receipt_pdf_approval_table_exists():
-            approval = db.one('SELECT status FROM order_receipt_pdf_approvals WHERE receipt_id=%s', [rc['id']])
-            if not approval or approval['status'] != 'approved':
-                raise AppError('Receipt PDF is awaiting Admin or Finance approval.')
+        if not receipt_pdf_approval_table_exists():
+            raise AppError('Receipt PDF approval is unavailable until the approval database is installed.')
+        approval = db.one('SELECT status FROM order_receipt_pdf_approvals WHERE receipt_id=%s', [rc['id']])
+        if not approval or approval['status'] != 'approved':
+            raise AppError('Receipt PDF is awaiting Admin or Finance approval.')
         path = config.RECEIPT_DIR / re.split(r'[\\/]', rc['pdf_file'])[-1]
         if not path.is_file():
             raise AppError('Receipt unavailable.')
