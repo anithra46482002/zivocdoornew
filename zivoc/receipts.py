@@ -144,8 +144,8 @@ def _issue(rc, order, u, method, amount, purpose):
 
 def receipt_action(action, u):
     if action == 'receipt_request':
-        if u['role'] not in ('salesman', 'freelancer'):
-            raise AppError('Only salesmen and freelancers can generate a receipt.')
+        if u['role'] not in ('admin', 'salesman', 'freelancer'):
+            raise AppError('Only Admin, salesmen and freelancers can generate a receipt.')
         oid = wf_id('order_id')
         order = owner('orders', oid, u)
         method = required('payment_method', 30)
