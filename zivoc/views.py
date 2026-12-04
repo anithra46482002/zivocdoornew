@@ -657,7 +657,7 @@ def ctx_commissions(u, all_access):
     customers = [{'id': int(r['id']), 'name': r['name'], 'role': r['role'], 'wallet': float(r['wallet'] or 0)} for r in customer_wallets]
     pending_rows = [{'d': str(r['created_at'])[:10] if r['created_at'] else '', 'a': float(r['amount']), 'customer': r['customer'] or '', 'user_id': int(r['salesman_id'])} for r in upcoming]
     can_edit_commission = u['role'] == 'admin' or bool(u.get('is_super'))
-    can_release_commission = u['role'] in ('admin', 'salesman', 'freelancer') or bool(u.get('is_super'))
+    can_release_commission = privileged(u) or bool(u.get('is_super'))
     return {'upcoming': upcoming, 'history': history, 'released': released, 'commission_can_edit': can_edit_commission,
             'commission_can_release': can_release_commission, 'wl_chart': chart, 'wl_balance': round(sum(c['wallet'] for c in customers), 2),
             'wl_pending': round(sum(float(r['amount']) for r in upcoming), 2), 'wl_today': today(), 'wl_customers': customers,
