@@ -6,6 +6,9 @@
   tabs.forEach(t=>{const on=t===tab;t.classList.toggle('on',on);t.setAttribute('aria-selected',on?'true':'false');});
   document.querySelectorAll('[data-wl-panel]').forEach(p=>{p.hidden=p.dataset.wlPanel!==tab.dataset.wlTab;});
  }));
+ document.querySelectorAll('[data-wl-edit-open]').forEach(button=>button.addEventListener('click',()=>{const dialog=document.getElementById(button.dataset.wlEditOpen);if(dialog)dialog.showModal();}));
+ document.querySelectorAll('[data-wl-edit-close]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog')?.close()));
+ document.querySelectorAll('.wl-release-form').forEach(form=>form.addEventListener('submit',()=>{const button=form.querySelector('button[type="submit"]');if(button){button.disabled=true;button.textContent='Releasing…';}}));
  const root=document.querySelector('[data-wl-chart]');
  if(!root)return;
  const plot=root.querySelector('[data-wl-plot]'),totalEl=root.querySelector('[data-wl-total]'),deltaEl=root.querySelector('[data-wl-delta]'),select=root.querySelector('[data-wl-range]'),headingEl=document.querySelector('[data-wl-heading]');

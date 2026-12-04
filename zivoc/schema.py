@@ -220,6 +220,17 @@ def commission_release_ensure():
             db.q('ALTER TABLE commissions ADD COLUMN ' + column + ' ' + definition)
 
 
+def commission_amount_audit_ensure():
+    db.q("CREATE TABLE IF NOT EXISTS commission_amount_audit (id INT AUTO_INCREMENT PRIMARY KEY, commission_id INT NOT NULL, previous_amount DECIMAL(12,2) NOT NULL, new_amount DECIMAL(12,2) NOT NULL, reason VARCHAR(1000) NOT NULL, updated_by INT NOT NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY commission_amount_audit_commission (commission_id), KEY commission_amount_audit_updated (updated_at), CONSTRAINT commission_amount_audit_commission_fk FOREIGN KEY (commission_id) REFERENCES commissions(id) ON DELETE RESTRICT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")
+    user_fk = db.one("SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='commission_amount_audit' AND CONSTRAINT_NAME='commission_amount_audit_user_fk'")
+    if user_fk:
+        db.q('ALTER TABLE commission_amount_audit DROP FOREIGN KEY commission_amount_audit_user_fk')
+    commission_fk = db.one("SELECT DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='commission_amount_audit' AND CONSTRAINT_NAME='commission_amount_audit_commission_fk'")
+    if commission_fk and commission_fk['DELETE_RULE'] != 'RESTRICT':
+        db.q('ALTER TABLE commission_amount_audit DROP FOREIGN KEY commission_amount_audit_commission_fk')
+        db.q('ALTER TABLE commission_amount_audit ADD CONSTRAINT commission_amount_audit_commission_fk FOREIGN KEY (commission_id) REFERENCES commissions(id) ON DELETE RESTRICT')
+
+
 def avatar_ensure():
     if not db.one("SHOW COLUMNS FROM users LIKE 'avatar'"):
         db.q('ALTER TABLE users ADD COLUMN avatar VARCHAR(80) NULL')
@@ -375,6 +386,7 @@ def ensure_all():
         commission_v2_ensure()
         commission_v3_ensure()
         commission_release_ensure()
+        commission_amount_audit_ensure()
         salary_ensure()
         avatar_ensure()
         survey_view_ensure()

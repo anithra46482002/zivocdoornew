@@ -1,4 +1,5 @@
 import logging
+from flask import session
 
 from . import config, db
 from .core import AppError, now, post, today
@@ -8,7 +9,7 @@ from .salary import salary_action
 
 log = logging.getLogger(__name__)
 SELECT = ('SELECT c.id,c.order_id,c.salesman_id,c.erp_journal_entry,c.released_at,c.amount final,COALESCE(c.discount,0) discount,'
-          'COALESCE(c.gross,c.amount+COALESCE(c.discount,0)) commission,u.name salesman,u.employee_id,o.customer,q.id quote_id,q.quote_date '
+          'COALESCE(c.gross,c.amount+COALESCE(c.discount,0)) commission,u.name salesman,u.employee_id,o.customer,o.salesman_id order_salesman_id,q.id quote_id,q.quote_date '
           'FROM commissions c JOIN users u ON u.id=c.salesman_id JOIN orders o ON o.id=c.order_id LEFT JOIN wf_quotations q ON q.order_id=c.order_id '
           "WHERE c.status='approved' AND ")
 
@@ -70,11 +71,15 @@ def release_commissions(ids, u):
     if not ids:
         raise AppError('Select at least one commission to release.')
     marks = ','.join(['%s'] * len(ids))
-    db.begin()
-    rows = db.rows(SELECT + 'c.id IN (' + marks + ') ORDER BY c.id FOR UPDATE', ids)
+    scope = '' if (u['role'] == 'admin' or bool(u.get('is_super'))) else ' AND c.salesman_id=%s'
+    params = list(ids) + ([] if not scope else [int(u['id'])])
+    params = list(ids) + ([] if not scope else [int(u['id'])])
+    rows = db.rows(SELECT + 'c.id IN (' + marks + ')' + scope + ' ORDER BY c.id FOR UPDATE', params)
     if len(rows) != len(ids) or any(r['erp_journal_entry'] for r in rows):
         raise AppError('Some selected commissions are already released or unavailable. Reload and try again.')
     for row in rows:
+        if int(row['order_salesman_id']) != int(row['salesman_id']):
+            raise AppError('The commission salesman does not match the linked order.')
         if not row['employee_id']:
             raise AppError('%s has no ERPNext employee linked.' % row['salesman'])
         if float(row['final'] or 0) <= 0:
@@ -98,13 +103,48 @@ def release_commissions(ids, u):
     return name
 
 
+def update_commission_amount(commission_id, amount, reason, u):
+    if not (u['role'] == 'admin' or bool(u.get('is_super'))):
+        raise AppError('Only Admin or Super Admin can edit commission amounts.')
+    from decimal import Decimal, InvalidOperation
+    try:
+        commission_id = int(commission_id)
+        new_amount = Decimal(str(amount)).quantize(Decimal('0.01'))
+    except (InvalidOperation, TypeError, ValueError):
+        raise AppError('Enter a valid commission and amount.')
+    if commission_id <= 0:
+        raise AppError('Invalid commission.')
+    if not new_amount.is_finite() or new_amount <= 0 or new_amount > Decimal('9999999999.99'):
+        raise AppError('Commission amount must be a positive valid amount.')
+    reason = str(reason or '').strip()
+    if not reason or len(reason) > 1000:
+        raise AppError('Enter a reason (maximum 1000 characters).')
+    db.begin()
+    row = db.one('SELECT id,amount,status,erp_journal_entry FROM commissions WHERE id=%s FOR UPDATE', [commission_id])
+    if not row or row['status'] != 'approved' or row['erp_journal_entry']:
+        raise AppError('This commission is unavailable or has already been released.')
+    previous = Decimal(str(row['amount'])).quantize(Decimal('0.01'))
+    if previous == new_amount:
+        raise AppError('The new amount must differ from the current amount.')
+    db.q('UPDATE commissions SET amount=%s WHERE id=%s AND erp_journal_entry IS NULL', [str(new_amount), commission_id])
+    db.q('INSERT INTO commission_amount_audit(commission_id,previous_amount,new_amount,reason,updated_by) VALUES (%s,%s,%s,%s,%s)',
+         [commission_id, str(previous), str(new_amount), reason, int(u['id'])])
+    db.commit()
+    return True
+
+
 def payables_action(action, u):
+    if action == 'commission_amount_update':
+        data = post()
+        update_commission_amount(data.get('commission_id'), data.get('new_amount'), data.get('reason'), u)
+        return True
     if salary_action(action, u):
         return True
     if action != 'commission_release':
         return False
-    if not finance_access(u):
-        raise AppError('Only finance users can release commissions.')
+    if not (u['role'] in ('admin', 'salesman', 'freelancer') or bool(u.get('is_super'))):
+        raise AppError('You do not have permission to release commissions.')
     ids = post().get('ids', {})
-    release_commissions(list(ids.values()) if isinstance(ids, dict) else [], u)
+    name = release_commissions(list(ids.values()) if isinstance(ids, dict) else [ids], u)
+    session['action_flash'] = 'Commission released successfully. Journal Entry: %s' % name
     return True

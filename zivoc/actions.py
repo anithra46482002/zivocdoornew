@@ -501,7 +501,7 @@ def _dispatch(action, u):
     if u['role'] == 'freelancer' and action in ('attendance', 'leave_request', 'workdays'):
         raise AppError('Attendance is not available for freelancers.')
     if task_action(action, u) or deletion_action(action, u) or qt_action(action, u) or dh_action(action, u) or stock_action(action, u) or wf_action(action, u) or hr_action(action, u) or delivery_action(action, u) or vehicle_action(action, u) or receipt_action(action, u) or invoice_action(action, u) or permission_action(action, u) or payables_action(action, u) or lead_action(action, u):
-        session['flash'] = 'Saved successfully.'
+        session['flash'] = session.pop('action_flash', 'Saved successfully.')
         return
     if action == 'logout':
         session.destroy()

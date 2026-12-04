@@ -623,14 +623,13 @@ def ctx_commissions(u, all_access):
     for row in db.rows("SELECT c.order_id FROM commissions c WHERE c.status='pending' AND " + scope_sql):
         settle_order(int(row['order_id']))
     upcoming = _commission_rows(scope_sql + " AND c.status='pending'", [], 'c.id DESC')
-    history = _commission_rows(scope_sql + " AND c.status='approved'", [], 'COALESCE(c.approved_at,c.created_at) DESC,c.id DESC')
+    history = _commission_rows(scope_sql + " AND c.status='approved' AND c.erp_journal_entry IS NULL", [], 'COALESCE(c.approved_at,c.created_at) DESC,c.id DESC')
     released = _commission_rows(scope_sql + " AND c.status='approved' AND c.erp_journal_entry IS NOT NULL", [], 'c.released_at DESC,c.id DESC')
     for row in history:
         row['release'] = False
+        row['audit'] = db.rows('SELECT previous_amount,new_amount,reason,updated_at,updated_by FROM commission_amount_audit WHERE commission_id=%s ORDER BY id DESC', [row['id']])
     for row in released:
         row['release'] = True
-        row['amount'] = -float(row['amount'])
-    history = sorted(history + released, key=lambda r: str(r['released_at'] if r['release'] else (r['approved_at'] or r['created_at'] or '')), reverse=True)
     received = {}
     ids = [int(r['order_id']) for r in upcoming]
     if ids:
@@ -657,7 +656,10 @@ def ctx_commissions(u, all_access):
         "WHERE " + user_scope + " GROUP BY u.id,u.name,u.role ORDER BY u.name ASC", user_params)
     customers = [{'id': int(r['id']), 'name': r['name'], 'role': r['role'], 'wallet': float(r['wallet'] or 0)} for r in customer_wallets]
     pending_rows = [{'d': str(r['created_at'])[:10] if r['created_at'] else '', 'a': float(r['amount']), 'customer': r['customer'] or '', 'user_id': int(r['salesman_id'])} for r in upcoming]
-    return {'upcoming': upcoming, 'history': history, 'wl_chart': chart, 'wl_balance': round(sum(c['wallet'] for c in customers), 2),
+    can_edit_commission = u['role'] == 'admin' or bool(u.get('is_super'))
+    can_release_commission = u['role'] in ('admin', 'salesman', 'freelancer') or bool(u.get('is_super'))
+    return {'upcoming': upcoming, 'history': history, 'released': released, 'commission_can_edit': can_edit_commission,
+            'commission_can_release': can_release_commission, 'wl_chart': chart, 'wl_balance': round(sum(c['wallet'] for c in customers), 2),
             'wl_pending': round(sum(float(r['amount']) for r in upcoming), 2), 'wl_today': today(), 'wl_customers': customers,
             'wl_pending_rows': pending_rows}
 
