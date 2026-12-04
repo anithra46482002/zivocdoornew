@@ -4,7 +4,7 @@ from flask import session
 from . import config, db
 from .core import AppError, now, post, today
 from .erporders import _call, _headers
-from .helpers import order_label, privileged
+from .helpers import order_label, commission_release_access
 from .salary import salary_action
 
 log = logging.getLogger(__name__)
@@ -32,7 +32,7 @@ def ctx_payables_commission(u):
         row['voucher'] = _voucher(row)
         for key in ('final', 'discount', 'commission'):
             row[key] = float(row[key] or 0)
-    return {'pc_can_release': privileged(u) or bool(u.get('is_super')), 'pc_tab': tab, 'pc_rows': rows, 'pc_not_released': int(counts.get('n') or 0), 'pc_released': int(counts.get('r') or 0),
+    return {'pc_can_release': commission_release_access(u), 'pc_tab': tab, 'pc_rows': rows, 'pc_not_released': int(counts.get('n') or 0), 'pc_released': int(counts.get('r') or 0),
             'pc_total': round(sum(r['final'] for r in rows), 2)}
 
 
@@ -65,7 +65,7 @@ def _submit(doc):
 
 
 def release_commissions(ids, u):
-    if not (privileged(u) or bool(u.get('is_super'))):
+    if not commission_release_access(u):
         raise AppError('You do not have permission to release commissions.')
     if not config.ERP_TOKEN or not config.ERP_BASE_URL:
         raise AppError('ERPNext is not configured.')
@@ -144,7 +144,7 @@ def payables_action(action, u):
         return True
     if action != 'commission_release':
         return False
-    if not (privileged(u) or bool(u.get('is_super'))):
+    if not commission_release_access(u):
         raise AppError('You do not have permission to release commissions.')
     ids = post().get('ids', {})
     name = release_commissions(list(ids.values()) if isinstance(ids, dict) else [ids], u)

@@ -14,7 +14,7 @@ from .core import (AppError, Redirect, add_days, add_months, fnum, hash_equals, 
 from .deletion import log_listing
 from .doorhandles import dh_brands
 from .drawing import wf_drawing_svg
-from .helpers import finance_access, STAGES, order_label, order_no, cm_text, cm_unit, dim_unit, csrf_token, next_stage, owner, privileged, redirect, reset_user_cache, to_int, user
+from .helpers import finance_access, STAGES, order_label, order_no, cm_text, cm_unit, dim_unit, csrf_token, next_stage, owner, privileged, commission_release_access, redirect, reset_user_cache, to_int, user
 from .hr import hr_advance_total, hr_attendance, hr_employee, hr_month, hr_workdays
 from .leads import lead_form_values, lead_listing, party_people, phone_owner
 from .avatars import refresh as avatar_refresh
@@ -657,7 +657,7 @@ def ctx_commissions(u, all_access):
     customers = [{'id': int(r['id']), 'name': r['name'], 'role': r['role'], 'wallet': float(r['wallet'] or 0)} for r in customer_wallets]
     pending_rows = [{'d': str(r['created_at'])[:10] if r['created_at'] else '', 'a': float(r['amount']), 'customer': r['customer'] or '', 'user_id': int(r['salesman_id'])} for r in upcoming]
     can_edit_commission = u['role'] == 'admin' or bool(u.get('is_super'))
-    can_release_commission = privileged(u) or bool(u.get('is_super'))
+    can_release_commission = commission_release_access(u)
     return {'upcoming': upcoming, 'history': history, 'released': released, 'commission_can_edit': can_edit_commission,
             'commission_can_release': can_release_commission, 'wl_chart': chart, 'wl_balance': round(sum(c['wallet'] for c in customers), 2),
             'wl_pending': round(sum(float(r['amount']) for r in upcoming), 2), 'wl_today': today(), 'wl_customers': customers,

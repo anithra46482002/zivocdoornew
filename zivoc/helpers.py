@@ -45,6 +45,11 @@ def privileged(u):
     return u['role'] in ('admin', 'finance')
 
 
+def commission_release_access(u):
+    # user() normalizes stored Super Admin accounts to role='admin' and sets is_super.
+    return bool(u) and u.get('role') == 'admin'
+
+
 def require_admin(u):
     if u['role'] != 'admin':
         raise AppError('Administrator access required.')
