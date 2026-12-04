@@ -37,5 +37,5 @@
 {% if not released %}{{ empty_state('No commissions have been released yet.') }}{% endif %}
 {% for c in released %}<article class="wl-row" data-wl-row data-wl-user-id="{{ c['salesman_id'] }}" data-wl-date="{{ c['released_at']|string|truncate(10, True, '') }}"><div class="wl-main"><a href="{{ order_link(c) }}"><strong>{{ c['customer'] }} · #{{ c['order_id'] }}</strong></a><span>Order: {{ c['voucher'] or order_label(c['order_id']) }}</span><span>{{ php_date('d M Y', c['released_at']) if c['released_at'] else '-' }}</span></div><strong class="wl-amt">{{ amt(c['amount']) }}</strong></article>{% endfor %}
 </div>
+</section>
 <script type="application/json" id="wl-data">{{ {'rows': wl_chart, 'pending': wl_pending_rows, 'wallets': wl_customers, 'today': wl_today}|tojson }}</script>
-<script src="/assets/wallet.js?v={{ asset_version('wallet.js') }}" defer></script>
