@@ -1,11 +1,20 @@
-<div class="page-heading"><div><h1>Tasks</h1></div>{% if u['role'] == 'admin' %}<a class="button" href="?page=task_create">+ Create Task</a>{% endif %}</div>
+<div class="page-heading"><div><h1>Tasks</h1></div>{% if task_manager %}<a class="button" href="?page=task_create">+ Create Task</a>{% endif %}</div>
 <section class="card ol-card task-card">
+{% if task_manager %}
 <nav class="ld-tabs rt-tabs" role="tablist" aria-label="Filter tasks by assigned role">
 <a class="ld-tab{{ ' active' if not task_role else '' }}" role="tab" aria-selected="{{ 'true' if not task_role else 'false' }}" href="?page=tasks">All</a>
 <a class="ld-tab{{ ' active' if task_role == 'salesman' else '' }}" role="tab" aria-selected="{{ 'true' if task_role == 'salesman' else 'false' }}" href="?page=tasks&role=salesman">Salesman</a>
 <a class="ld-tab{{ ' active' if task_role == 'freelancer' else '' }}" role="tab" aria-selected="{{ 'true' if task_role == 'freelancer' else 'false' }}" href="?page=tasks&role=freelancer">Freelancer</a>
 </nav>
+{% else %}
+<nav class="ld-tabs rt-tabs task-state-tabs" role="tablist" aria-label="Filter your assigned tasks">
+<a class="ld-tab{{ ' active' if task_filter == 'assigned' else '' }}" role="tab" aria-selected="{{ 'true' if task_filter == 'assigned' else 'false' }}" href="?page=tasks&filter=assigned">Assigned</a>
+<a class="ld-tab{{ ' active' if task_filter == 'pending' else '' }}" role="tab" aria-selected="{{ 'true' if task_filter == 'pending' else 'false' }}" href="?page=tasks&filter=pending">Pending</a>
+<a class="ld-tab{{ ' active' if task_filter == 'hold' else '' }}" role="tab" aria-selected="{{ 'true' if task_filter == 'hold' else 'false' }}" href="?page=tasks&filter=hold">Hold</a>
+<a class="ld-tab{{ ' active' if task_filter == 'complete' else '' }}" role="tab" aria-selected="{{ 'true' if task_filter == 'complete' else 'false' }}" href="?page=tasks&filter=complete">Complete</a>
+</nav>
+{% endif %}
 <div class="table-scroll"><table class="ol-table task-table"><thead><tr><th>Case Title</th><th>Task Number</th><th>Priority</th><th>Status</th><th>Created On</th></tr></thead><tbody>
-{% for t in tasks %}<tr><td class="task-title" title="{{ t.title }}">{{ t.title[:25] }}{% if t.title|length > 25 %}...{% endif %}</td><td><a class="ol-no" href="?page=task&id={{ t.id }}">{{ t.task_number }}</a></td><td><span class="task-priority task-priority-{{ t.priority|lower }}">{{ t.priority }}</span></td><td><span class="task-status task-status-{{ t.status|lower|replace(' ','-') }}">{{ t.status }}</span></td><td>{{ php_date('d-m-Y h:i A', t.created_at) }}</td></tr>
-{% else %}<tr><td colspan="5">No tasks found.</td></tr>{% endfor %}
+{% for t in tasks %}<tr><td class="task-title" title="{{ t.title }}">{{ t.title[:25] }}{% if t.title|length > 25 %}...{% endif %}</td><td><a class="ol-no" href="?page=task&id={{ t.id }}">{{ t.task_number }}</a></td><td><span class="task-priority task-priority-{{ t.priority|lower }}">{{ t.priority }}</span></td><td><span class="task-status task-status-{{ t.status_label|lower|replace(' ','-') }}">{{ t.status_label }}</span></td><td>{{ php_date('d-m-Y h:i A', t.created_at) }}</td></tr>
+{% else %}<tr><td colspan="5">{% if task_manager %}No tasks found.{% elif task_filter == 'pending' %}No pending tasks assigned to you.{% elif task_filter == 'complete' %}No completed tasks assigned to you.{% else %}No tasks have been assigned to you yet.{% endif %}</td></tr>{% endfor %}
 </tbody></table></div></section>

@@ -971,9 +971,10 @@ def index():
         page = 'home'
     if page in ('team', 'commission_schemes') and (not u or u['role'] not in ('admin', 'hr')):
         page = 'home'
-    if page == 'task_create' and (not u or u['role'] != 'admin'):
+    task_manager = bool(u) and (u.get('role') == 'admin' or bool(u.get('is_super')))
+    if page == 'task_create' and not task_manager:
         page = 'home'
-    if page in ('tasks', 'task') and (not u or u['role'] not in ('admin', 'salesman', 'freelancer')):
+    if page in ('tasks', 'task') and (not u or (u['role'] not in ('admin', 'salesman', 'freelancer') and not u.get('is_super'))):
         page = 'home'
     if page in ('deletion_logs', 'stocks', 'leaderboard', 'delivery', 'vehicles', 'permission_manager') and (not u or u['role'] != 'admin'):
         page = 'home'

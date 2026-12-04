@@ -481,3 +481,16 @@ document.addEventListener('change',event=>{
   select.addEventListener('change',render);render();
  });
 })();
+
+// Tasks management controls: native confirmation dialogs and deep-linked edit panel.
+document.querySelectorAll('[data-task-dialog-open]').forEach(button=>{
+ const dialog=document.getElementById(button.dataset.taskDialogOpen);
+ if(!dialog)return;
+ button.addEventListener('click',()=>{if(typeof dialog.showModal==='function')dialog.showModal();else if(window.confirm('Are you sure you want to permanently delete this task? All associated assignments and customer links will also be deleted. This action cannot be undone.'))dialog.querySelector('form')?.requestSubmit();});
+});
+document.querySelectorAll('[data-task-dialog-close]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog')?.close()));
+document.querySelectorAll('[data-task-edit-cancel]').forEach(button=>button.addEventListener('click',()=>{const panel=button.closest('details');if(panel)panel.open=false;}));
+if(location.hash==='#task-edit'){
+ const panel=document.getElementById('task-edit');
+ if(panel){panel.open=true;panel.scrollIntoView({block:'start',behavior:'smooth'});}
+}
